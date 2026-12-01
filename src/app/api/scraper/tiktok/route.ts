@@ -1,3 +1,4 @@
+import { tiktokRequest, competitorsRequest } from '@/lib/validation/requests';
 import { NextRequest, NextResponse } from 'next/server';
 import { scrapeTikTokShopProduct, scrapeCompetitorProducts } from '@/lib/scraper/real-scraper';
 
@@ -12,15 +13,9 @@ import { scrapeTikTokShopProduct, scrapeCompetitorProducts } from '@/lib/scraper
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { keyword, maxItems = 20 } = body;
-
-    if (!keyword) {
-      return NextResponse.json(
-        { error: 'Keyword is required' },
-        { status: 400 }
-      );
-    }
+    const parsed = tiktokRequest.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid input', details: parsed.error.flatten() }, { status: 400 });
+    const { keyword, maxItems } = parsed.data;
 
     // 抓取数据
     const products = await scrapeTikTokShopProduct(keyword, maxItems);
@@ -53,15 +48,9 @@ export async function POST(request: NextRequest) {
  */
 export async function PUT(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { keyword, type = 'competitors', limit = 10 } = body;
-
-    if (!keyword) {
-      return NextResponse.json(
-        { error: 'Keyword is required' },
-        { status: 400 }
-      );
-    }
+    const parsed = competitorsRequest.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid input', details: parsed.error.flatten() }, { status: 400 });
+    const { keyword, limit } = parsed.data;
 
     // 抓取竞品数据
     const competitors = await scrapeCompetitorProducts(keyword, 'tiktok', limit);

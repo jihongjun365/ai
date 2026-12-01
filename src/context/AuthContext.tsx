@@ -29,16 +29,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = async () => {
-    const u = await getCurrentUserAsync();
-    setUser(u);
-    if (u) {
-      setBalance(getBalance(u.id));
+    try {
+      const u = await getCurrentUserAsync();
+      setUser(u);
+      setBalance(u ? getBalance(u.id) : 0);
+    } catch {
+      setUser(null);
+      setBalance(0);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
-    refresh();
+    void refresh();
+    const onStorage = () => { void refresh(); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   const logout = async () => {

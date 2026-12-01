@@ -1,3 +1,4 @@
+import { amazonRequest } from '@/lib/validation/requests';
 import { NextRequest, NextResponse } from 'next/server';
 import { scrapeAmazonProduct, checkScraperHealth } from '@/lib/scraper/real-scraper';
 
@@ -12,15 +13,9 @@ import { scrapeAmazonProduct, checkScraperHealth } from '@/lib/scraper/real-scra
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { asin, marketplace = 'US' } = body;
-
-    if (!asin) {
-      return NextResponse.json(
-        { error: 'ASIN is required' },
-        { status: 400 }
-      );
-    }
+    const parsed = amazonRequest.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid input', details: parsed.error.flatten() }, { status: 400 });
+    const { asin, marketplace } = parsed.data;
 
     // 抓取数据
     const data = await scrapeAmazonProduct(asin, marketplace);

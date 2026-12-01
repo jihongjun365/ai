@@ -2,11 +2,16 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { saveProductListing } from '@/lib/influencer/system';
+import { createCampaignListing } from '@/lib/influencer/campaign';
+import { DashboardLayout } from '@/components/dashboard/DashboardLayout';
 import { useAuth } from '@/context/AuthContext';
 
 export default function InfluencerCampaignPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
   const [step, setStep] = useState(1);
   const [campaign, setCampaign] = useState({
     productName: '',
@@ -50,13 +55,19 @@ export default function InfluencerCampaignPage() {
   };
 
   const handleSubmit = () => {
-    // In production, this would call an API
-    alert('🎉 产品已发布！AI 正在为你匹配最合适的网红...');
-    router.push('/dashboard');
+    if (saved) return;
+    try {
+      const listing = createCampaignListing(campaign, user?.id || '');
+      saveProductListing(listing);
+      setSaved(true);
+      router.push('/dashboard/campaigns');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存失败，请重试');
+    }
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <DashboardLayout><div className="max-w-4xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-gray-900 mb-2">
         🎯 发布产品，匹配网红
       </h1>
@@ -64,6 +75,8 @@ export default function InfluencerCampaignPage() {
         填写产品信息和预算，AI 会为你匹配最合适的 KOC 网红
       </p>
 
+      <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">本地演示：产品仅保存在当前浏览器，不会通知创作者或触发真实合作。</p>
+      {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
       {/* Progress Steps */}
       <div className="flex items-center justify-center mb-8">
         {[1, 2, 3, 4].map(s => (
@@ -384,7 +397,7 @@ export default function InfluencerCampaignPage() {
             </div>
 
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-              <div className="font-medium text-blue-900 mb-2">💡 提交后会发生什么？</div>
+              <div className="font-medium text-blue-900 mb-2">💡 规划中的完整合作流程（当前尚未接通）</div>
               <ul className="text-sm text-blue-800 space-y-1">
                 <li>1. AI 根据你的要求匹配最合适的 KOC 网红</li>
                 <li>2. 网红看到你的产品并申请合作</li>
@@ -403,14 +416,15 @@ export default function InfluencerCampaignPage() {
               </button>
               <button
                 onClick={handleSubmit}
+                disabled={saved}
                 className="flex-1 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg font-bold hover:opacity-90"
               >
-                🚀 发布产品，开始匹配
+                保存产品至本地
               </button>
             </div>
           </div>
         )}
       </div>
-    </div>
+    </div></DashboardLayout>
   );
 }

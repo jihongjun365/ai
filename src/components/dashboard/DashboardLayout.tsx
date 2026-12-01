@@ -45,11 +45,11 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <div className="min-h-screen flex flex-col md:flex-row bg-gray-50">
       <Sidebar />
-      <main className="flex-1 overflow-auto">
+      <main className="flex-1 min-w-0 overflow-auto">
         {/* Top Bar */}
-        <header className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between">
+        <header className="bg-white border-b border-gray-200 px-4 md:px-8 py-4 flex flex-wrap gap-3 items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-gray-900">
               Welcome back, {user.name || user.email}
@@ -70,7 +70,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* Content */}
-        <div className="p-8">{children}</div>
+        <div className="p-4 md:p-8">{children}</div>
       </main>
     </div>
   );

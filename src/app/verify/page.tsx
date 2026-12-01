@@ -1,16 +1,18 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { verifyProduct } from '@/lib/validation/client';
 
 function VerifyPageContent() {
   const searchParams = useSearchParams();
   const [productName, setProductName] = useState(searchParams.get('productName') || '');
   const [targetPrice, setTargetPrice] = useState(searchParams.get('targetPrice') || '');
   const [costPrice, setCostPrice] = useState(searchParams.get('costPrice') || '');
-  const [platform, setPlatform] = useState('amazon');
+  const [platform, setPlatform] = useState<'amazon' | 'tiktok'>('amazon');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [result, setResult] = useState<any>(null);
 
   const handleVerify = async () => {
@@ -19,27 +21,16 @@ function VerifyPageContent() {
       return;
     }
     setLoading(true);
+    setError('');
+    setResult(null);
     try {
-      const res = await fetch('/api/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productName,
-          targetPrice: parseFloat(targetPrice),
-          costPrice: parseFloat(costPrice),
-          platform,
-          businessModel: platform === 'amazon' ? 'amazon_fba' : 'dropshipping',
-          capitalLevel: 'moderate',
-          riskTolerance: 'medium',
-        }),
-      });
-      const data = await res.json();
+      const data = await verifyProduct({ productName, sellingPrice: targetPrice, costPrice, platform });
       setResult(data);
-    } catch (error) {
-      console.error(error);
-      alert('验证失败，请重试');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '验证失败，请重试');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   // 计算利润
@@ -111,7 +102,7 @@ function VerifyPageContent() {
             {targetPrice && costPrice && parseFloat(targetPrice) > 0 && (
               <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-emerald-700">预估利润：</span>
+                  <span className="text-sm text-emerald-700">售价减采购成本（未扣运费及平台费）：</span>
                   <div className="text-right">
                     <span className="text-2xl font-bold text-emerald-600">${profit.toFixed(2)}</span>
                     <span className="text-sm text-emerald-600 ml-2">({margin}%)</span>
@@ -126,11 +117,11 @@ function VerifyPageContent() {
                 {[
                   { value: 'amazon', label: 'Amazon', icon: '🛒' },
                   { value: 'tiktok', label: 'TikTok Shop', icon: '🎵' },
-                  { value: 'shopify', label: 'Shopify', icon: '🛍️' },
+
                 ].map((p) => (
                   <button
                     key={p.value}
-                    onClick={() => setPlatform(p.value)}
+                    onClick={() => setPlatform(p.value as 'amazon' | 'tiktok')}
                     className={`p-3 rounded-lg border-2 text-sm font-medium transition-all ${
                       platform === p.value
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
@@ -155,13 +146,14 @@ function VerifyPageContent() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                   </svg>
-                  正在抓取真实市场数据...
+                  正在分析产品数据...
                 </span>
               ) : '🚀 立即验证（免费）'}
             </button>
           </div>
         </div>
 
+        {error && <p role="alert" className="mb-6 rounded-lg bg-red-50 p-4 text-red-700">{error}</p>}
         {/* Result Section */}
         {result && (
           <div className="bg-white rounded-2xl border-2 border-emerald-200 p-8">
@@ -184,31 +176,31 @@ function VerifyPageContent() {
             {/* Verdict */}
             <div className="text-center mb-8">
               <div className={`inline-block px-6 py-3 rounded-full text-2xl font-bold mb-4 ${
-                result.scoring.verdict.type === 'GREENLIGHT' ? 'bg-emerald-100 text-emerald-800' :
-                result.scoring.verdict.type === 'GO' ? 'bg-blue-100 text-blue-800' :
-                result.scoring.verdict.type === 'FIX' ? 'bg-amber-100 text-amber-800' :
+                result.verdict === 'GREENLIGHT' ? 'bg-emerald-100 text-emerald-800' :
+                result.verdict === 'GO' ? 'bg-blue-100 text-blue-800' :
+                result.verdict === 'FIX' ? 'bg-amber-100 text-amber-800' :
                 'bg-red-100 text-red-800'
               }`}>
-                {result.scoring.verdict.type === 'GREENLIGHT' ? '🚀 强烈推荐卖' :
-                 result.scoring.verdict.type === 'GO' ? '✅ 可以卖' :
-                 result.scoring.verdict.type === 'FIX' ? '⚠️ 改改再卖' :
+                {result.verdict === 'GREENLIGHT' ? '🚀 强烈推荐卖' :
+                 result.verdict === 'GO' ? '✅ 可以卖' :
+                 result.verdict === 'FIX' ? '⚠️ 改改再卖' :
                  '❌ 别卖'}
               </div>
-              <p className="text-lg text-gray-700">{result.scoring.verdict.summary}</p>
+              <p className="text-lg text-gray-700">{result.recommendations?.[0]}</p>
             </div>
 
             {/* Key Numbers */}
             <div className="grid grid-cols-3 gap-4 mb-8">
               <div className="text-center p-4 bg-gray-50 rounded-xl">
-                <div className="text-3xl font-bold text-gray-900">{result.scoring.composite}</div>
+                <div className="text-3xl font-bold text-gray-900">{result.score}</div>
                 <div className="text-sm text-gray-500">综合评分</div>
               </div>
               <div className="text-center p-4 bg-emerald-50 rounded-xl">
                 <div className="text-3xl font-bold text-emerald-600">{margin}%</div>
-                <div className="text-sm text-gray-500">利润率</div>
+                <div className="text-sm text-gray-500">采购毛利率（非净利）</div>
               </div>
               <div className="text-center p-4 bg-blue-50 rounded-xl">
-                <div className="text-3xl font-bold text-blue-600">${result.roi?.breakEvenCPA?.toFixed(0) || 'N/A'}</div>
+                <div className="text-3xl font-bold text-blue-600">${result.metrics?.break_even_cpa?.toFixed(2) ?? 'N/A'}</div>
                 <div className="text-sm text-gray-500">盈亏平衡 CPA</div>
               </div>
             </div>
@@ -218,7 +210,7 @@ function VerifyPageContent() {
               <div className="mb-8 p-6 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
                 <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                   <span>📊</span>
-                  真实市场数据
+                  市场参考数据
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {result.market_data.monthly_sales && (
@@ -259,12 +251,12 @@ function VerifyPageContent() {
 
             {/* Why */}
             <div className="mb-8">
-              <h3 className="font-bold text-gray-900 mb-3">💡 为什么{result.scoring.verdict.type === 'KILL' ? '不能' : '能'}卖？</h3>
+              <h3 className="font-bold text-gray-900 mb-3">💡 为什么{result.verdict === 'KILL' ? '不能' : '能'}卖？</h3>
               <ul className="space-y-2">
-                {result.scoring.verdict.summary && (
+                {result.recommendations?.[0] && (
                   <li className="flex items-start gap-2 text-gray-700">
                     <span className="text-emerald-500 mt-1">✓</span>
-                    <span>{result.scoring.verdict.summary}</span>
+                    <span>{result.recommendations?.[0]}</span>
                   </li>
                 )}
               </ul>

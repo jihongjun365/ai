@@ -2,10 +2,14 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
+import { saveInfluencer, getInfluencerByUserId, type InfluencerPlatform } from '@/lib/influencer/system';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function InfluencerRegisterPage() {
   const { lang } = useLanguage();
+  const { user } = useAuth();
+  const [error, setError] = useState('');
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     name: '',
@@ -34,7 +38,26 @@ export default function InfluencerRegisterPage() {
   };
 
   const handleSubmit = () => {
-    setSubmitted(true);
+    setError('');
+    if (!user) { setError(lang === 'zh' ? '请先登录后再保存创作者资料。' : 'Please sign in before saving your profile.'); return; }
+    if (!formData.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim()) || !formData.categories.length || !formData.followers.trim() || !Number.isSafeInteger(Number(formData.followers)) || Number(formData.followers) < 0 || !formData.avgPrice.trim() || !Number.isFinite(Number(formData.avgPrice)) || Number(formData.avgPrice) < 0) {
+      setError(lang === 'zh' ? '请检查姓名、邮箱、粉丝数、报价和类目。' : 'Check your name, email, followers, price and categories.'); return;
+    }
+    try {
+      const url = new URL(formData.accountUrl);
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid URL');
+      const existing = getInfluencerByUserId(user.id);
+      saveInfluencer({
+        id: existing?.id || crypto.randomUUID(), userId: user.id, name: formData.name.trim(), bio: formData.bio,
+        platforms: [{ platform: formData.platform as InfluencerPlatform, username: url.href, followers: Number(formData.followers) }],
+        niches: formData.categories, contentTypes: [], languages: [lang], pricing: { video30s: Number(formData.avgPrice) },
+        stats: existing?.stats || { totalProjects: 0, completedProjects: 0, avgRating: 0, totalSales: 0, conversionRate: 0 },
+        status: 'pending', verified: false, featured: false, createdAt: existing?.createdAt || new Date(), updatedAt: new Date(),
+      });
+      setSubmitted(true);
+    } catch {
+      setError(lang === 'zh' ? '保存失败，请检查账号链接或浏览器存储权限。' : 'Could not save. Check the account URL and browser storage permissions.');
+    }
   };
 
   if (submitted) {
@@ -43,12 +66,12 @@ export default function InfluencerRegisterPage() {
         <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-8 text-center">
           <div className="text-6xl mb-4">🎉</div>
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            {lang === 'zh' ? '申请已提交！' : 'Application Submitted!'}
+            {lang === 'zh' ? '资料已保存至本地' : 'Profile saved locally'}
           </h1>
           <p className="text-gray-600 mb-6">
             {lang === 'zh'
-              ? '我们会在 24 小时内审核你的申请并通过邮件通知你。'
-              : 'We will review your application within 24 hours and notify you via email.'}
+              ? '当前为本地演示，资料仅保存在此浏览器；尚未提交人工审核，也不会发送邮件。'
+              : 'Local demo only. Your profile is saved in this browser; no review or email has been triggered.'}
           </p>
           <Link href="/" className="text-blue-600 hover:text-blue-700 font-medium">
             {lang === 'zh' ? '← 返回首页' : '← Back to Home'}
@@ -81,6 +104,8 @@ export default function InfluencerRegisterPage() {
           </p>
         </div>
 
+        <p className="mb-4 bg-amber-50 p-3 rounded-lg text-sm text-amber-900">{lang === 'zh' ? '本地演示：请先登录。资料不会共享到其他设备或用户。' : 'Local demo: sign in first. Profiles are not shared across devices or users.'}</p>
+        {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
         {/* Progress Steps */}
         <div className="flex items-center justify-center mb-8">
           {[1, 2, 3].map(s => (

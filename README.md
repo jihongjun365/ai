@@ -4,9 +4,31 @@
 
 AI-powered product validation for cross-border sellers. 13-dimension scoring, video ad generation, multi-language listings, and ROI prediction — all in one workflow.
 
-![VerifyKit](https://img.shields.io/badge/status-beta-blue) ![Next.js](https://img.shields.io/badge/Next.js-14-black) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
+![VerifyKit](https://img.shields.io/badge/status-beta-blue) ![Next.js](https://img.shields.io/badge/Next.js-15-black) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
 
 ---
+
+> **2026-12-01 工程状态更正**：当前是本地演示，不是可收款的生产平台。
+> 注册、资料、积分、合作产品依赖浏览器存储；无真实跨用户接单、邮件审核或资金托管。
+> 产品验证可能使用模拟数据，分数与 ROI 不构成销售保证。历史营销描述不代表功能已接通。
+> 本轮修复及测试结果见 [REFACTOR_REPORT.md](REFACTOR_REPORT.md)，上线阻塞项见 [TODO.md](TODO.md)。
+
+### 本轮测试方式
+
+```bash
+npm ci
+npm run check       # ESLint + TypeScript + 20 项单元/接口回归测试
+npm run build
+npm audit
+# 终端 1：启动生产构建
+npm run start -- --hostname 0.0.0.0 --port 3001
+# 终端 2：安装浏览器并运行 5 项端到端测试
+npx playwright install --with-deps chromium
+npm run test:e2e
+```
+
+浏览器测试默认使用 3001 端口，可通过 `PLAYWRIGHT_BASE_URL` 覆盖。
+不要针对有真实客户数据的线上环境运行会创建演示账户的测试。
 
 ## 🎯 What is VerifyKit?
 

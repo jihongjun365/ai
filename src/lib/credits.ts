@@ -3,7 +3,7 @@
  */
 
 import { generateId } from '@/lib/utils';
-import { updateUser, getCreditLogs, saveCreditLog } from '@/lib/db/mock';
+import { getUserById, getCreditLogs, saveCreditLog } from '@/lib/db/mock';
 import type { User, CreditLog } from '@/types';
 
 export interface CreditOperation {
@@ -25,6 +25,8 @@ export function addCredits(
   type: 'purchase' | 'bonus' | 'refund' | 'affiliate',
   description: string
 ): CreditOperation {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return { success: false, error: 'Credits must be a positive integer' };
+  if (!getUserById(userId)) return { success: false, error: 'User not found' };
   const log: CreditLog = {
     id: generateId('credit'),
     userId,
@@ -48,6 +50,8 @@ export function deductCredits(
   type: 'verification' | 'video' | 'listing',
   description: string
 ): CreditOperation {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return { success: false, error: 'Credits must be a positive integer' };
+  if (!getUserById(userId)) return { success: false, error: 'User not found' };
   // 检查余额
   const balance = getBalance(userId);
   if (balance < amount) {
@@ -72,7 +76,7 @@ export function deductCredits(
 
 // --- Check if User Can Afford ---
 export function canAfford(userId: string, amount: number): boolean {
-  return getBalance(userId) >= amount;
+  return Number.isSafeInteger(amount) && amount > 0 && !!getUserById(userId) && getBalance(userId) >= amount;
 }
 
 // --- Get Transaction History ---
@@ -101,20 +105,8 @@ export async function purchaseCredits(
     return { success: false, error: 'Invalid package' };
   }
 
-  // Mock: 直接加 credits
-  // 真实环境：调用 Stripe Checkout → Webhook → 加 credits
-  addCredits(userId, pkg.credits, 'purchase', `Purchased ${pkg.name} package`);
+  return { success: false, error: 'Payments are not connected. No charge or credits were applied.' };
 
-  // 更新用户 plan
-  const planMap: Record<string, 'starter' | 'pro' | 'team'> = {
-    starter: 'starter',
-    pro: 'pro',
-    team: 'team',
-  };
-
-  updateUser(userId, { plan: planMap[packageId] || 'free' });
-
-  return { success: true };
 }
 
 // --- Get Credit Consumption by Type ---

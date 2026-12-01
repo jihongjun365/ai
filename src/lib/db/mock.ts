@@ -1,3 +1,4 @@
+import { readStored } from '@/lib/storage';
 /**
  * Mock Database - 本地存储版本
  * 真实部署时替换为 Supabase/PostgreSQL
@@ -15,8 +16,7 @@ const STORAGE_KEYS = {
 // --- Users ---
 export function getUsers(): User[] {
   if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(STORAGE_KEYS.USERS);
-  return data ? JSON.parse(data) : [];
+  return readStored(STORAGE_KEYS.USERS, []);
 }
 
 export function saveUsers(users: User[]) {
@@ -29,7 +29,7 @@ export function getUserById(id: string): User | undefined {
 }
 
 export function getUserByEmail(email: string): User | undefined {
-  return getUsers().find(u => u.email === email);
+  return getUsers().find(u => u.email.trim().toLowerCase() === email.trim().toLowerCase());
 }
 
 export function createUser(user: User) {
@@ -63,14 +63,16 @@ export function setCurrentUser(user: User | null) {
 export function getCurrentUser(): User | null {
   if (typeof window === 'undefined') return null;
   const data = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
-  return data ? JSON.parse(data) : null;
+  try {
+    const session = data ? JSON.parse(data) : null;
+    return session && typeof session.id === 'string' ? getUserById(session.id) || null : null;
+  } catch { return null; }
 }
 
 // --- Reports ---
 export function getReports(userId: string): ValidationReport[] {
   if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(STORAGE_KEYS.REPORTS);
-  const all: ValidationReport[] = data ? JSON.parse(data) : [];
+  const all = readStored<ValidationReport[]>(STORAGE_KEYS.REPORTS, []);
   return all.filter(r => r.userId === userId).sort((a, b) => 
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
@@ -78,23 +80,20 @@ export function getReports(userId: string): ValidationReport[] {
 
 export function saveReport(report: ValidationReport) {
   if (typeof window === 'undefined') return;
-  const data = localStorage.getItem(STORAGE_KEYS.REPORTS);
-  const all: ValidationReport[] = data ? JSON.parse(data) : [];
+  const all = readStored<ValidationReport[]>(STORAGE_KEYS.REPORTS, []);
   all.push(report);
   localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(all));
 }
 
 export function getReportById(id: string): ValidationReport | undefined {
   if (typeof window === 'undefined') return undefined;
-  const data = localStorage.getItem(STORAGE_KEYS.REPORTS);
-  const all: ValidationReport[] = data ? JSON.parse(data) : [];
+  const all = readStored<ValidationReport[]>(STORAGE_KEYS.REPORTS, []);
   return all.find(r => r.id === id);
 }
 
 export function deleteReport(id: string) {
   if (typeof window === 'undefined') return;
-  const data = localStorage.getItem(STORAGE_KEYS.REPORTS);
-  const all: ValidationReport[] = data ? JSON.parse(data) : [];
+  const all = readStored<ValidationReport[]>(STORAGE_KEYS.REPORTS, []);
   const filtered = all.filter(r => r.id !== id);
   localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(filtered));
 }
@@ -102,8 +101,7 @@ export function deleteReport(id: string) {
 // --- Credit Logs ---
 export function getCreditLogs(userId: string): CreditLog[] {
   if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(STORAGE_KEYS.CREDITS);
-  const all: CreditLog[] = data ? JSON.parse(data) : [];
+  const all = readStored<CreditLog[]>(STORAGE_KEYS.CREDITS, []);
   return all.filter(c => c.userId === userId).sort((a, b) => 
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
@@ -111,8 +109,7 @@ export function getCreditLogs(userId: string): CreditLog[] {
 
 export function saveCreditLog(log: CreditLog) {
   if (typeof window === 'undefined') return;
-  const data = localStorage.getItem(STORAGE_KEYS.CREDITS);
-  const all: CreditLog[] = data ? JSON.parse(data) : [];
+  const all = readStored<CreditLog[]>(STORAGE_KEYS.CREDITS, []);
   all.push(log);
   localStorage.setItem(STORAGE_KEYS.CREDITS, JSON.stringify(all));
 }
@@ -120,14 +117,12 @@ export function saveCreditLog(log: CreditLog) {
 // --- Admin: Get All ---
 export function getAllReports(): ValidationReport[] {
   if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(STORAGE_KEYS.REPORTS);
-  return data ? JSON.parse(data) : [];
+  return readStored(STORAGE_KEYS.REPORTS, []);
 }
 
 export function getAllCreditLogs(): CreditLog[] {
   if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(STORAGE_KEYS.CREDITS);
-  return data ? JSON.parse(data) : [];
+  return readStored(STORAGE_KEYS.CREDITS, []);
 }
 
 // --- Database Object (for flywheel algorithm) ---
@@ -137,10 +132,10 @@ export function getDB() {
     reports: getAllReports(),
     credits: getAllCreditLogs(),
     outcomes: typeof window !== 'undefined' 
-      ? JSON.parse(localStorage.getItem('vk_outcomes') || '[]')
+      ? readStored('vk_outcomes', [])
       : [],
     referrals: typeof window !== 'undefined'
-      ? JSON.parse(localStorage.getItem('vk_referrals') || '[]')
+      ? readStored('vk_referrals', [])
       : [],
   };
 }

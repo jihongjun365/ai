@@ -1,3 +1,4 @@
+import { verifyRequest } from '@/lib/validation/requests';
 import { NextRequest, NextResponse } from 'next/server';
 import { calculateProductScore } from '@/lib/scoring/algorithm';
 import { analyzeTargetAudience, recommendMarketingChannels } from '@/lib/analysis/audience';
@@ -5,25 +6,9 @@ import { scrapeAmazonProduct, scrapeTikTokShopProduct } from '@/lib/scraper/real
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const {
-      productName,
-      sellingPrice,
-      costPrice,
-      platform = 'amazon',
-      category = 'general',
-      shippingCost = 5,
-      platformFeeRate = 0.15,
-      asin, // Amazon ASIN (可选)
-    } = body;
-
-    // 验证必填字段
-    if (!productName || !sellingPrice || !costPrice) {
-      return NextResponse.json(
-        { error: 'Missing required fields: productName, sellingPrice, costPrice' },
-        { status: 400 }
-      );
-    }
+    const parsed = verifyRequest.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid verification input', details: parsed.error.flatten() }, { status: 400 });
+    const { productName, sellingPrice, costPrice, platform, category, shippingCost, platformFeeRate, asin } = parsed.data;
 
     // 1. 抓取真实产品数据
     let realData;
@@ -43,19 +28,19 @@ export async function POST(request: NextRequest) {
     // 2. 整合数据
     const data: any = realData;
     const productMetrics = {
-      selling_price: parseFloat(sellingPrice),
-      cost_price: parseFloat(costPrice),
-      shipping_cost: parseFloat(shippingCost),
-      platform_fee_rate: parseFloat(platformFeeRate),
+      selling_price: sellingPrice,
+      cost_price: costPrice,
+      shipping_cost: shippingCost,
+      platform_fee_rate: platformFeeRate,
       category: category || data.category,
-      monthly_sales: data.monthly_sales_estimate || data.monthly_sales,
+      monthly_sales: data.monthly_sales_estimate ?? data.monthly_sales,
       review_count: data.review_count,
-      avg_rating: data.average_rating || data.avg_rating,
+      avg_rating: data.average_rating ?? data.avg_rating,
       bsr_rank: data.bsr_rank,
-      competitor_count: data.seller_count || data.competitor_count,
+      competitor_count: data.seller_count ?? data.competitor_count,
       weight_kg: data.weight_kg,
       fragile: data.is_fragile !== undefined ? data.is_fragile : data.fragile,
-      visual_appeal: data.visual_appeal || (data.images && data.images.length > 0),
+      visual_appeal: data.visual_appeal ?? Boolean(data.images?.length),
     };
 
     // 3. 计算产品评分
@@ -109,15 +94,15 @@ export async function POST(request: NextRequest) {
       
       // 市场数据
       market_data: {
-        monthly_sales: data.monthly_sales_estimate || data.monthly_sales,
+        monthly_sales: data.monthly_sales_estimate ?? data.monthly_sales,
         bsr_rank: data.bsr_rank,
         review_count: data.review_count,
-        avg_rating: data.average_rating || data.avg_rating,
-        competitor_count: data.seller_count || data.competitor_count,
+        avg_rating: data.average_rating ?? data.avg_rating,
+        competitor_count: data.seller_count ?? data.competitor_count,
         top_competitors: (data.top_competitors || []).slice(0, 5),
         price_history: data.price_history_30d || data.price_history,
         sales_trend: data.sales_trend,
-        data_source: data.source, // 'amazon', 'tiktok', or 'mock'
+        data_source: data.source || 'mock', // 'amazon', 'tiktok', or 'mock'
         scraped_at: data.scraped_at,
       },
       

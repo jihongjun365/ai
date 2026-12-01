@@ -1,3 +1,5 @@
+import { readStored, writeStored } from '@/lib/storage';
+import { hashPassword, matchesPassword } from './password';
 /**
  * Auth Service - 用户认证
  * Mock 版本，真实部署时替换为 Supabase Auth / NextAuth
@@ -11,6 +13,7 @@ import {
   setCurrentUser,
   getCurrentUser,
   updateUser,
+  saveCreditLog,
 } from '@/lib/db/mock';
 
 export interface SignUpParams {
@@ -34,31 +37,35 @@ export interface AuthResponse {
 const PASSWORD_STORE_KEY = 'vk_passwords';
 
 function getPasswordStore(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  const data = localStorage.getItem(PASSWORD_STORE_KEY);
-  return data ? JSON.parse(data) : {};
+  return readStored<Record<string, string>>(PASSWORD_STORE_KEY, {});
 }
 
-function savePassword(email: string, password: string) {
-  if (typeof window === 'undefined') return;
-  const store = getPasswordStore();
-  store[email] = password; // TODO: 生产环境用 bcrypt
-  localStorage.setItem(PASSWORD_STORE_KEY, JSON.stringify(store));
+async function savePassword(email: string, password: string) {
+  const digest = await hashPassword(password);
+  writeStored(PASSWORD_STORE_KEY, { ...getPasswordStore(), [email]: digest });
 }
 
-function verifyPassword(email: string, password: string): boolean {
-  const store = getPasswordStore();
-  return store[email] === password;
+async function verifyPassword(email: string, password: string): Promise<boolean> {
+  const stored = getPasswordStore()[email];
+  if (typeof stored !== 'string') return false;
+  if (stored.startsWith('pbkdf2$')) return matchesPassword(password, stored);
+  // Migrate legacy plaintext only after a successful sign-in.
+  if (stored !== password) return false;
+  await savePassword(email, password);
+  return true;
 }
 
 // --- Sign Up ---
 export async function signUp(params: SignUpParams): Promise<AuthResponse> {
-  const { email, password, name } = params;
+  const { password, name } = params;
+  const email = params.email.trim().toLowerCase();
 
   // 验证
   if (!email || !password) {
     return { success: false, error: 'Email and password are required' };
   }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { success: false, error: 'Invalid email address' };
 
   if (password.length < 6) {
     return { success: false, error: 'Password must be at least 6 characters' };
@@ -80,19 +87,20 @@ export async function signUp(params: SignUpParams): Promise<AuthResponse> {
     createdAt: new Date(),
   };
 
+  const passwordDigest = await hashPassword(password);
+  // Recheck after asynchronous hashing to avoid duplicate concurrent signups.
+  if (getUserByEmail(email)) return { success: false, error: 'Email already registered' };
+  writeStored(PASSWORD_STORE_KEY, { ...getPasswordStore(), [email]: passwordDigest });
   createUser(newUser);
-  savePassword(email, password);
 
   // 添加 credit log（注册奖励）
-  import('@/lib/db/mock').then(({ saveCreditLog }) => {
-    saveCreditLog({
+  saveCreditLog({
       id: generateId('credit'),
       userId: newUser.id,
       amount: 10,
       type: 'signup',
       description: 'Welcome bonus: 10 free credits',
       createdAt: new Date(),
-    });
   });
 
   setCurrentUser(newUser);
@@ -101,14 +109,15 @@ export async function signUp(params: SignUpParams): Promise<AuthResponse> {
 
 // --- Sign In ---
 export async function signIn(params: SignInParams): Promise<AuthResponse> {
-  const { email, password } = params;
+  const { password } = params;
+  const email = params.email.trim().toLowerCase();
 
   if (!email || !password) {
     return { success: false, error: 'Email and password are required' };
   }
 
   // 验证密码
-  if (!verifyPassword(email, password)) {
+  if (!(await verifyPassword(email, password))) {
     return { success: false, error: 'Invalid email or password' };
   }
 
@@ -136,7 +145,8 @@ export async function updateCurrentUser(updates: Partial<User>): Promise<User | 
   const current = getCurrentUser();
   if (!current) return null;
 
-  const updated = updateUser(current.id, updates);
+  // Profile edits must not replace identity, plan, or credits.
+  const updated = updateUser(current.id, { name: updates.name ?? current.name });
   if (updated) {
     setCurrentUser(updated);
     return updated;

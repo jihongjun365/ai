@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@/context/AuthContext';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -7,6 +8,7 @@ import { signIn, demoLogin } from '@/lib/auth/service';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { refresh } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -38,6 +40,7 @@ export default function LoginPage() {
       });
 
       if (result.success) {
+        await refresh();
         // 登录成功，跳转到 dashboard
         router.push('/dashboard');
       } else {
@@ -58,6 +61,7 @@ export default function LoginPage() {
       const result = await demoLogin();
 
       if (result.success) {
+        await refresh();
         router.push('/dashboard');
       } else {
         setError('Demo 登录失败，请重试');
@@ -195,7 +199,7 @@ export default function LoginPage() {
 
           {/* 第三方登录 */}
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <button className="flex items-center justify-center gap-2 px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+            <button disabled title="OAuth 尚未接通 / Not connected" className="opacity-50 cursor-not-allowed flex items-center justify-center gap-2 px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path
                   fill="#4285F4"
@@ -216,7 +220,7 @@ export default function LoginPage() {
               </svg>
               <span className="text-sm font-medium text-gray-700">Google</span>
             </button>
-            <button className="flex items-center justify-center gap-2 px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+            <button disabled title="OAuth 尚未接通 / Not connected" className="opacity-50 cursor-not-allowed flex items-center justify-center gap-2 px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
               <svg className="w-5 h-5" fill="#1877F2" viewBox="0 0 24 24">
                 <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
               </svg>

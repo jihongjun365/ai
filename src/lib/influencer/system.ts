@@ -1,3 +1,4 @@
+import { readStored } from '@/lib/storage';
 /**
  * 网红/内容创作者系统
  * 
@@ -9,7 +10,7 @@
  * - 签约管理（短期/长期合约）
  */
 
-export type InfluencerPlatform = 'tiktok' | 'instagram' | 'youtube' | 'twitter' | 'linkedin' | 'facebook' | 'other';
+export type InfluencerPlatform = 'tiktok' | 'instagram' | 'youtube' | 'twitter' | 'linkedin' | 'facebook' | 'xiaohongshu' | 'other';
 
 export type InfluencerTier = 'micro' | 'mid' | 'macro' | 'mega';
 
@@ -179,8 +180,7 @@ const CONTRACT_KEY = 'vk_contracts';
 
 export function getInfluencers(): Influencer[] {
   if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(INFLUENCER_KEY);
-  return data ? JSON.parse(data) : [];
+  return readStored(INFLUENCER_KEY, []);
 }
 
 export function saveInfluencer(influencer: Influencer): void {
@@ -201,8 +201,7 @@ export function getInfluencerByUserId(userId: string): Influencer | null {
 
 export function getProductListings(): ProductListing[] {
   if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(LISTING_KEY);
-  return data ? JSON.parse(data) : [];
+  return readStored(LISTING_KEY, []);
 }
 
 export function saveProductListing(listing: ProductListing): void {
@@ -219,8 +218,7 @@ export function saveProductListing(listing: ProductListing): void {
 
 export function getProjects(): Project[] {
   if (typeof window === 'undefined') return [];
-  const data = localStorage.getItem(PROJECT_KEY);
-  return data ? JSON.parse(data) : [];
+  return readStored(PROJECT_KEY, []);
 }
 
 export function saveProject(project: Project): void {
@@ -252,7 +250,7 @@ export function matchInfluencers(listing: ProductListing): Influencer[] {
     if (nicheMatch) score += 30;
     
     // 粉丝数匹配 (+20分)
-    const avgFollowers = inf.platforms.reduce((sum, p) => sum + p.followers, 0) / inf.platforms.length;
+    const avgFollowers = inf.platforms.reduce((sum, p) => sum + p.followers, 0) / Math.max(inf.platforms.length, 1);
     const tier = getTierFromFollowers(avgFollowers);
     if (tier === listing.targetFollowers) score += 20;
     else if (Math.abs(tierToNumber(tier) - tierToNumber(listing.targetFollowers)) <= 1) score += 10;
@@ -306,12 +304,16 @@ export function calculateProjectFinancials(
   estimatedCommission: number;
   totalCost: number;
 } {
+  if (![agreedPrice, commissionRate, estimatedSales, productPrice].every(n => Number.isFinite(n) && n >= 0) || commissionRate > 100) {
+    throw new RangeError('Invalid project financial inputs');
+  }
   const platformFeeRate = 0.18; // 18% 平台费
-  const platformFee = agreedPrice * platformFeeRate;
-  const baseEarnings = agreedPrice - platformFee;
-  const estimatedCommission = estimatedSales * productPrice * (commissionRate / 100);
-  const influencerEarnings = baseEarnings + estimatedCommission;
-  const totalCost = agreedPrice + estimatedCommission;
+  const money = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const platformFee = money(agreedPrice * platformFeeRate);
+  const baseEarnings = money(agreedPrice - platformFee);
+  const estimatedCommission = money(estimatedSales * productPrice * (commissionRate / 100));
+  const influencerEarnings = money(baseEarnings + estimatedCommission);
+  const totalCost = money(agreedPrice + estimatedCommission);
   
   return {
     platformFee,
