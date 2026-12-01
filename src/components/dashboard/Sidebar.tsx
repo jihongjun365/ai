@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { href: '/dashboard/affiliate', label: 'Share & Earn', icon: '💰' },
   { href: '/dashboard/credits', label: 'Credits', icon: '💳' },
   { href: '/dashboard/settings', label: 'Settings', icon: '⚙️' },
+  { href: '/dashboard/flywheel', label: 'Flywheel', icon: '🔄' },
 ];
 
 export function Sidebar() {
