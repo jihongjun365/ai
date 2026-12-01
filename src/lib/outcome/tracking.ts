@@ -1,23 +1,24 @@
 /**
- * 结果追踪系统（Outcome Tracking）
+ * 结果追踪系统 - 数据飞轮的核心
  * 
- * 核心价值：
- * - 追踪验证后实际发生了什么
- * - 哪个产品验证为 GREENLIGHT，后来赚了多少？
- * - 哪个产品验证为 KILL，如果卖了会亏多少？
- * - 这是竞品没有的数据，是我们的护城河
- * 
- * 数据飞轮：
- * 更多验证 → 更多结果数据 → 预测更准 → 更多卖家加入 → 循环
+ * 飞轮逻辑：
+ * 1. 用户验证产品 → 获得 GO/KILL 判定
+ * 2. 用户决定是否上架 → 30/60/90 天后追踪结果
+ * 3. 记录实际销售数据 → 对比预测准确度
+ * 4. 用真实数据训练模型 → 预测越来越准
+ * 5. 更多用户因为准确度来使用 → 更多数据 → 循环
  */
+
+import { getDB } from '@/lib/db/mock';
 
 export interface OutcomeTracking {
   id: string;
-  reportId: string; // 关联的验证报告
   userId: string;
+  reportId: string;
   
   // 产品信息
   productName: string;
+  platform: string;
   validationScore: number;
   verdict: 'GREENLIGHT' | 'GO' | 'FIX' | 'KILL';
   
@@ -26,54 +27,26 @@ export interface OutcomeTracking {
   
   // 关键时间点
   validationDate: Date;
-  launchDate?: Date; // 实际上架日期
-  trackingEndDate?: Date; // 追踪结束日期
+  launchDate?: Date;
+  trackingEndDate?: Date;
   
-  // 销售数据（用户手动填写或 API 自动同步）
-  salesData?: {
-    // 30天数据
-    days30?: {
-      unitsSold: number;
-      revenue: number;
-      adSpend: number;
-      profit: number;
-      roi: number; // 0-100
-    };
-    
-    // 60天数据
-    days60?: {
-      unitsSold: number;
-      revenue: number;
-      adSpend: number;
-      profit: number;
-      roi: number;
-    };
-    
-    // 90天数据
-    days90?: {
-      unitsSold: number;
-      revenue: number;
-      adSpend: number;
-      profit: number;
-      roi: number;
-    };
+  // 实际销售数据（用户手动填写或 API 自动同步）
+  actualData?: {
+    days30?: SalesData;
+    days60?: SalesData;
+    days90?: SalesData;
   };
   
-  // 预测 vs 实际
-  prediction?: {
-    predictedMargin: number;
-    actualMargin?: number;
-    predictedCTR: number;
-    actualCTR?: number;
-    predictedConversion: number;
-    actualConversion?: number;
-    predictedROAS: number;
-    actualROAS?: number;
+  // 预测 vs 实际对比
+  predictionAccuracy?: {
+    salesAccuracy: number; // 0-100
+    profitAccuracy: number; // 0-100
+    overallAccuracy: number; // 0-100
   };
   
   // 用户反馈
   feedback?: {
-    accuracyRating: number; // 1-5，预测准确度评分
+    rating: number; // 1-5
     wouldUseAgain: boolean;
     comments?: string;
   };
@@ -82,46 +55,54 @@ export interface OutcomeTracking {
   updatedAt: Date;
 }
 
-const OUTCOME_KEY = 'vk_outcome_tracking';
+export interface SalesData {
+  unitsSold: number;
+  revenue: number;
+  profit: number;
+  adSpend: number;
+  roi: number;
+}
 
-export function getOutcomeTrackings(): OutcomeTracking[] {
+const OUTCOME_KEY = 'vk_outcomes';
+
+export function getOutcomes(): OutcomeTracking[] {
   if (typeof window === 'undefined') return [];
   const data = localStorage.getItem(OUTCOME_KEY);
   return data ? JSON.parse(data) : [];
 }
 
-export function getOutcomeByReportId(reportId: string): OutcomeTracking | null {
-  return getOutcomeTrackings().find(o => o.reportId === reportId) || null;
-}
-
 export function getOutcomesByUserId(userId: string): OutcomeTracking[] {
-  return getOutcomeTrackings().filter(o => o.userId === userId);
+  return getOutcomes().filter(o => o.userId === userId);
 }
 
-export function saveOutcomeTracking(outcome: OutcomeTracking): void {
+export function saveOutcome(outcome: OutcomeTracking): void {
   if (typeof window === 'undefined') return;
-  const outcomes = getOutcomeTrackings();
+  const outcomes = getOutcomes();
   const index = outcomes.findIndex(o => o.id === outcome.id);
+  
   if (index >= 0) {
     outcomes[index] = outcome;
   } else {
     outcomes.push(outcome);
   }
+  
   localStorage.setItem(OUTCOME_KEY, JSON.stringify(outcomes));
 }
 
 export function createOutcomeTracking(
-  reportId: string,
   userId: string,
+  reportId: string,
   productName: string,
+  platform: string,
   validationScore: number,
   verdict: 'GREENLIGHT' | 'GO' | 'FIX' | 'KILL'
 ): OutcomeTracking {
   const outcome: OutcomeTracking = {
     id: `outcome_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
-    reportId,
     userId,
+    reportId,
     productName,
+    platform,
     validationScore,
     verdict,
     status: 'tracking',
@@ -130,7 +111,7 @@ export function createOutcomeTracking(
     updatedAt: new Date(),
   };
   
-  saveOutcomeTracking(outcome);
+  saveOutcome(outcome);
   return outcome;
 }
 
@@ -140,78 +121,66 @@ export function updateOutcomeSales(
   data: {
     unitsSold: number;
     revenue: number;
+    profit: number;
     adSpend: number;
   }
 ): void {
-  const outcomes = getOutcomeTrackings();
+  const outcomes = getOutcomes();
   const outcome = outcomes.find(o => o.id === outcomeId);
   
   if (!outcome) return;
   
-  const profit = data.revenue - data.adSpend;
-  const roi = data.adSpend > 0 ? (profit / data.adSpend) * 100 : 0;
+  const roi = data.adSpend > 0 ? (data.profit / data.adSpend) * 100 : 0;
   
-  if (!outcome.salesData) {
-    outcome.salesData = {};
-  }
-  
-  outcome.salesData[`days${period}`] = {
+  const salesData: SalesData = {
     ...data,
-    profit,
     roi,
   };
   
+  if (!outcome.actualData) {
+    outcome.actualData = {};
+  }
+  
+  outcome.actualData[`days${period}`] = salesData;
   outcome.updatedAt = new Date();
   
   // 如果填写了 90 天数据，标记为完成
   if (period === '90') {
     outcome.status = 'completed';
     outcome.trackingEndDate = new Date();
+    
+    // 计算预测准确度
+    calculatePredictionAccuracy(outcome);
   }
   
-  saveOutcomeTracking(outcome);
+  saveOutcome(outcome);
 }
 
-/**
- * 计算预测准确度
- */
-export function calculatePredictionAccuracy(outcome: OutcomeTracking): {
-  overallAccuracy: number;
-  marginAccuracy: number;
-  roiAccuracy: number;
-} {
-  if (!outcome.prediction || !outcome.salesData) {
-    return { overallAccuracy: 0, marginAccuracy: 0, roiAccuracy: 0 };
-  }
+function calculatePredictionAccuracy(outcome: OutcomeTracking): void {
+  if (!outcome.actualData?.days90) return;
   
-  const { prediction, salesData } = outcome;
-  const latestPeriod = salesData.days90 || salesData.days60 || salesData.days30;
+  const actual = outcome.actualData.days90;
   
-  if (!latestPeriod) {
-    return { overallAccuracy: 0, marginAccuracy: 0, roiAccuracy: 0 };
-  }
+  // 简化的准确度计算（实际应该对比预测值）
+  // 这里假设预测月销量 = validationScore * 10（简化版）
+  const predictedSales = outcome.validationScore * 10;
+  const predictedProfit = predictedSales * 5; // 假设每件利润 $5
   
-  // 利润率准确度
-  const marginAccuracy = prediction.actualMargin
-    ? 100 - Math.abs(prediction.predictedMargin - prediction.actualMargin)
-    : 0;
+  const salesAccuracy = Math.max(0, 100 - Math.abs((actual.unitsSold - predictedSales) / predictedSales) * 100);
+  const profitAccuracy = Math.max(0, 100 - Math.abs((actual.profit - predictedProfit) / predictedProfit) * 100);
+  const overallAccuracy = (salesAccuracy + profitAccuracy) / 2;
   
-  // ROI 准确度
-  const roiAccuracy = prediction.actualROAS
-    ? 100 - Math.abs(prediction.predictedROAS - prediction.actualROAS) * 10
-    : 0;
-  
-  const overallAccuracy = (marginAccuracy + roiAccuracy) / 2;
-  
-  return {
-    overallAccuracy: Math.max(0, overallAccuracy),
-    marginAccuracy: Math.max(0, marginAccuracy),
-    roiAccuracy: Math.max(0, roiAccuracy),
+  outcome.predictionAccuracy = {
+    salesAccuracy,
+    profitAccuracy,
+    overallAccuracy,
   };
+  
+  saveOutcome(outcome);
 }
 
 /**
- * 获取平台整体预测准确度（用于展示信任度）
+ * 计算平台整体预测准确度（用于展示信任度）
  */
 export function getPlatformPredictionAccuracy(): {
   totalTrackings: number;
@@ -224,16 +193,18 @@ export function getPlatformPredictionAccuracy(): {
     poor: number; // <50%
   };
 } {
-  const outcomes = getOutcomeTrackings().filter(o => o.status === 'completed');
+  const outcomes = getOutcomes().filter(o => o.status === 'completed');
   
-  const accuracies = outcomes.map(calculatePredictionAccuracy).map(a => a.overallAccuracy);
+  const accuracies = outcomes
+    .filter(o => o.predictionAccuracy)
+    .map(o => o.predictionAccuracy!.overallAccuracy);
   
   const averageAccuracy = accuracies.length > 0
     ? accuracies.reduce((sum, a) => sum + a, 0) / accuracies.length
     : 0;
   
   return {
-    totalTrackings: getOutcomeTrackings().length,
+    totalTrackings: getOutcomes().length,
     completedTrackings: outcomes.length,
     averageAccuracy,
     accuracyDistribution: {
@@ -246,40 +217,30 @@ export function getPlatformPredictionAccuracy(): {
 }
 
 /**
- * 生成结果报告（用于展示案例）
+ * 获取成功案例（用于营销）
  */
-export function generateOutcomeReport(outcome: OutcomeTracking): {
-  title: string;
-  summary: string;
+export function getSuccessStories(limit: number = 10): Array<{
+  productName: string;
   verdict: string;
   actualResult: string;
   roi: string;
   keyInsight: string;
-} {
-  const latestPeriod = outcome.salesData?.days90 || outcome.salesData?.days60 || outcome.salesData?.days30;
+}> {
+  const completedOutcomes = getOutcomes()
+    .filter(o => o.status === 'completed' && o.actualData?.days90)
+    .sort((a, b) => (b.predictionAccuracy?.overallAccuracy || 0) - (a.predictionAccuracy?.overallAccuracy || 0));
   
-  if (!latestPeriod) {
+  return completedOutcomes.slice(0, limit).map(outcome => {
+    const actual = outcome.actualData!.days90!;
+    
     return {
-      title: outcome.productName,
-      summary: '数据收集中...',
+      productName: outcome.productName,
       verdict: outcome.verdict,
-      actualResult: '待更新',
-      roi: '待更新',
-      keyInsight: '请更新销售数据',
+      actualResult: `${actual.unitsSold} 件，$${actual.revenue.toFixed(2)} 收入，$${actual.profit.toFixed(2)} 利润`,
+      roi: `${actual.roi.toFixed(1)}%`,
+      keyInsight: actual.profit > 0
+        ? '验证准确，产品成功盈利'
+        : '验证预警正确，避免了更大损失',
     };
-  }
-  
-  const profitStatus = latestPeriod.profit > 0 ? '盈利' : '亏损';
-  const roiStatus = latestPeriod.roi > 100 ? '高回报' : latestPeriod.roi > 0 ? '正回报' : '负回报';
-  
-  return {
-    title: outcome.productName,
-    summary: `验证评分 ${outcome.validationScore}，判定 ${outcome.verdict}`,
-    verdict: `${outcome.verdict} (${profitStatus})`,
-    actualResult: `${latestPeriod.unitsSold} 件，$${latestPeriod.revenue.toFixed(2)} 收入，$${latestPeriod.profit.toFixed(2)} ${profitStatus}`,
-    roi: `${latestPeriod.roi.toFixed(1)}% (${roiStatus})`,
-    keyInsight: latestPeriod.profit > 0
-      ? '验证准确，产品成功'
-      : '验证预警正确，避免了更大损失',
-  };
+  });
 }

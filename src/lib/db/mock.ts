@@ -129,3 +129,18 @@ export function getAllCreditLogs(): CreditLog[] {
   const data = localStorage.getItem(STORAGE_KEYS.CREDITS);
   return data ? JSON.parse(data) : [];
 }
+
+// --- Database Object (for flywheel algorithm) ---
+export function getDB() {
+  return {
+    users: getUsers(),
+    reports: getAllReports(),
+    credits: getAllCreditLogs(),
+    outcomes: typeof window !== 'undefined' 
+      ? JSON.parse(localStorage.getItem('vk_outcomes') || '[]')
+      : [],
+    referrals: typeof window !== 'undefined'
+      ? JSON.parse(localStorage.getItem('vk_referrals') || '[]')
+      : [],
+  };
+}
