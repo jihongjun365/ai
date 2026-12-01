@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Overview', icon: '📊' },
+  { href: '/agents', label: 'Agent Lab', icon: '🧠' },
   { href: '/collaborate', label: 'Collaboration Hub', icon: '🚀' },
   { href: '/dashboard/campaigns', label: 'Campaigns', icon: '🤝' },
   { href: '/dashboard/history', label: 'History', icon: '📋' },

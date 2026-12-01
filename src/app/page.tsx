@@ -40,6 +40,7 @@ export default function HomePage() {
               <a href="#influencer" className="text-sm text-gray-600 hover:text-gray-900 transition-colors">
                 {lang === 'zh' ? '网红平台' : 'Influencers'}
               </a>
+              <Link href="/agents" className="text-sm font-semibold text-indigo-600">{lang === 'zh' ? '智能体研究室' : 'Agent Lab'}</Link>
               <a href="#pricing" className="text-sm text-gray-600 hover:text-gray-900 transition-colors">
                 {t('pricing')}
               </a>

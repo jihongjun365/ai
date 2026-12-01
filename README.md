@@ -8,21 +8,21 @@ AI-powered product validation for cross-border sellers. 13-dimension scoring, vi
 
 ---
 
-> **2026-12-01 最新状态**：新增 `/collaborate` 服务端合作沙箱，支持 SQLite 持久化、独立服务端账号、角色权限、申请/确认/交付/修改/验收及模拟结算和退款。
-> 旧 `/dashboard`、积分与验证报告等模块仍使用本地演示数据，新旧账号不自动迁移。
-> 所有资金均为模拟；不能收款、托管真实资金或提现。部署需持久磁盘，不能直接把本地 SQLite 放到无状态 Serverless 上。
-> 操作及数据模型见 [PLATFORM_SANDBOX.md](PLATFORM_SANDBOX.md)，第一轮修复见 [REFACTOR_REPORT.md](REFACTOR_REPORT.md)，待办见 [TODO.md](TODO.md)。
+> **2026-12-01 最新状态**：新增 `/agents` 智能体研究室，基于开源 Vercel AI SDK，支持八步角色协作、工具调用、证据/轨迹持久化、私有合作草稿及人工编辑发布。
+> `/collaborate` 已有服务端 SQLite 账号、合作订单、交付和模拟结算；旧 `/dashboard` 等模块仍使用本地演示，新旧账号未统一。
+> 默认演示模式明确标记为模拟。真实研究必须配置自备模型及数据源，尚未完成真实付费供应商验收。所有付款均为模拟，不能真实收款或提现。
+> 说明：[AGENT_LAB.md](AGENT_LAB.md) · [PLATFORM_SANDBOX.md](PLATFORM_SANDBOX.md) · [TODO.md](TODO.md) · [开源声明](THIRD_PARTY_NOTICES.md)
 
 ### 本轮测试方式
 
 ```bash
 npm ci
-npm run check       # ESLint + TypeScript + 32 项单元/接口回归测试
+npm run check       # ESLint + TypeScript + 46 项单元/接口回归测试
 npm run build
 npm audit
 # 终端 1：启动生产构建
 npm run start -- --hostname 0.0.0.0 --port 3001
-# 终端 2：安装浏览器并运行 9 项端到端测试
+# 终端 2：安装浏览器并运行 12 项端到端测试
 npx playwright install --with-deps chromium
 npm run test:e2e
 ```

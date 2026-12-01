@@ -1,12 +1,16 @@
+import { AgentService } from '@/lib/agents/service';
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { openDatabase } from '@/lib/platform/database';
 import { PlatformService, PlatformError } from '@/lib/platform/service';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 const COOKIE = 'vk_platform_session';
 let service: PlatformService | undefined;
 const getService = () => service ||= new PlatformService(openDatabase());
+let agents: AgentService | undefined;
+const getAgents = () => agents ||= new AgentService(getService().db);
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 async function handle(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   try {
@@ -14,8 +18,12 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
     const route = path.join('/');
     const token = request.cookies.get(COOKIE)?.value;
     if (request.method === 'GET') {
-      if (route !== 'state') return json({ error: '接口不存在' }, 404);
-      const s = getService(); return json(s.snapshot(s.authenticate(token).id));
+      const s = getService(); const user = s.authenticate(token);
+      if (route === 'state') return json(s.snapshot(user.id));
+      if (route === 'agents') return json(getAgents().list(user.id));
+      if (path.length === 2 && path[0] === 'agents') return json(getAgents().detail(user.id,path[1]));
+      if (path.length === 2 && path[0] === 'agent-drafts') return json(getAgents().readDraft(user.id,path[1]));
+      return json({ error: '接口不存在' }, 404);
     }
     // SameSite cookies plus mandatory Origin protect browser mutations against CSRF.
     const origin = request.headers.get('origin');
@@ -39,6 +47,12 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
       const response = json({ ok: true }); response.cookies.set(COOKIE, '', { path: '/api/platform', maxAge: 0, httpOnly: true, sameSite: 'strict' }); return response;
     }
     const user = s.authenticate(token);
+    if (route === 'agents') return json(getAgents().create(user.id,body),201);
+    if (path.length === 3 && path[0] === 'agents') {
+      if(path[2] === 'advance') return json(await getAgents().advance(user.id,path[1]));
+      if(path[2] === 'cancel') return json(getAgents().cancel(user.id,path[1]));
+      if(path[2] === 'draft') return json(getAgents().draft(user.id,path[1]));
+    }
     if (route === 'campaigns') return json(s.createCampaign(user.id, body), 201);
     if (path.length === 3 && path[0] === 'campaigns' && path[2] === 'apply') return json(s.apply(user.id, path[1], body), 201);
     if (path.length === 3 && path[0] === 'applications' && ['accept','reject','withdraw'].includes(path[2])) return json(s.decide(user.id, path[1], path[2] as 'accept' | 'reject' | 'withdraw'));
