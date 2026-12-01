@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { calculateProductScore } from '@/lib/scoring/algorithm';
 import { analyzeTargetAudience, recommendMarketingChannels } from '@/lib/analysis/audience';
-import { scrapeProductData } from '@/lib/scraper/api';
+import { scrapeAmazonProduct, scrapeTikTokShopProduct } from '@/lib/scraper/real-scraper';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
       category = 'general',
       shippingCost = 5,
       platformFeeRate = 0.15,
+      asin, // Amazon ASIN (可选)
     } = body;
 
     // 验证必填字段
@@ -24,24 +25,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. 抓取产品数据（模拟）
-    const scrapedData = await scrapeProductData(productName, platform);
+    // 1. 抓取真实产品数据
+    let realData;
+    if (platform === 'amazon' && asin) {
+      realData = await scrapeAmazonProduct(asin);
+    } else if (platform === 'tiktok') {
+      const tiktokResults = await scrapeTikTokShopProduct(productName, 1);
+      realData = tiktokResults[0] || null;
+    }
+
+    // 如果没有真实数据，使用模拟数据
+    if (!realData) {
+      const { scrapeProductData } = await import('@/lib/scraper/api');
+      realData = await scrapeProductData(productName, platform);
+    }
     
     // 2. 整合数据
+    const data: any = realData;
     const productMetrics = {
       selling_price: parseFloat(sellingPrice),
       cost_price: parseFloat(costPrice),
       shipping_cost: parseFloat(shippingCost),
       platform_fee_rate: parseFloat(platformFeeRate),
-      category: category || scrapedData.category,
-      monthly_sales: scrapedData.monthly_sales,
-      review_count: scrapedData.review_count,
-      avg_rating: scrapedData.avg_rating,
-      bsr_rank: scrapedData.bsr_rank,
-      competitor_count: scrapedData.competitor_count,
-      weight_kg: scrapedData.weight_kg,
-      fragile: scrapedData.fragile,
-      visual_appeal: scrapedData.visual_appeal,
+      category: category || data.category,
+      monthly_sales: data.monthly_sales_estimate || data.monthly_sales,
+      review_count: data.review_count,
+      avg_rating: data.average_rating || data.avg_rating,
+      bsr_rank: data.bsr_rank,
+      competitor_count: data.seller_count || data.competitor_count,
+      weight_kg: data.weight_kg,
+      fragile: data.is_fragile !== undefined ? data.is_fragile : data.fragile,
+      visual_appeal: data.visual_appeal || (data.images && data.images.length > 0),
     };
 
     // 3. 计算产品评分
@@ -95,14 +109,16 @@ export async function POST(request: NextRequest) {
       
       // 市场数据
       market_data: {
-        monthly_sales: scrapedData.monthly_sales,
-        bsr_rank: scrapedData.bsr_rank,
-        review_count: scrapedData.review_count,
-        avg_rating: scrapedData.avg_rating,
-        competitor_count: scrapedData.competitor_count,
-        top_competitors: scrapedData.top_competitors.slice(0, 5),
-        price_history: scrapedData.price_history,
-        sales_trend: scrapedData.sales_trend,
+        monthly_sales: data.monthly_sales_estimate || data.monthly_sales,
+        bsr_rank: data.bsr_rank,
+        review_count: data.review_count,
+        avg_rating: data.average_rating || data.avg_rating,
+        competitor_count: data.seller_count || data.competitor_count,
+        top_competitors: (data.top_competitors || []).slice(0, 5),
+        price_history: data.price_history_30d || data.price_history,
+        sales_trend: data.sales_trend,
+        data_source: data.source, // 'amazon', 'tiktok', or 'mock'
+        scraped_at: data.scraped_at,
       },
       
       // 目标用户
@@ -121,7 +137,7 @@ export async function POST(request: NextRequest) {
       risks: scoringResult.risks,
       
       // 评论摘要
-      review_highlights: scrapedData.review_highlights,
+      review_highlights: data.review_highlights,
       
       // 时间戳
       generated_at: new Date().toISOString(),
