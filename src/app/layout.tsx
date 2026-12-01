@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { LanguageProvider } from "@/context/LanguageContext";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "VerifyKit - AI Product Validation OS",
+  title: "VerifyKit - AI 产品验证 + 网红广告匹配平台",
   description:
-    "Validate products before you invest. AI-powered analysis with 13 dimensions, video ads, listings, and ROI prediction for cross-border sellers.",
+    "验证产品能不能赚钱，匹配最适合的 KOC 网红帮你带货。AI 驱动的选品验证 + 网红广告匹配，跨境电商卖家的赚钱利器。",
 };
 
 export default function RootLayout({
@@ -17,11 +18,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="zh">
       <body className={`${inter.variable} font-sans antialiased bg-gray-50`}>
-        <AuthProvider>
-          {children}
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            {children}
+          </AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   );
