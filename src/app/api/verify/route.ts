@@ -1,73 +1,138 @@
-import { NextRequest, NextResponse } from "next/server";
-import { runValidation, calculateCredits } from "@/lib/orchestrator";
-import type { BusinessModel, Platform, CapitalLevel, RiskTolerance, VideoStyle } from "@/types";
-
-export const dynamic = "force-dynamic";
+import { NextRequest, NextResponse } from 'next/server';
+import { calculateProductScore } from '@/lib/scoring/algorithm';
+import { analyzeTargetAudience, recommendMarketingChannels } from '@/lib/analysis/audience';
+import { scrapeProductData } from '@/lib/scraper/api';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    const {
+      productName,
+      sellingPrice,
+      costPrice,
+      platform = 'amazon',
+      category = 'general',
+      shippingCost = 5,
+      platformFeeRate = 0.15,
+    } = body;
 
-    // 参数验证
-    if (!body.productName || !body.targetPrice || !body.costPrice) {
+    // 验证必填字段
+    if (!productName || !sellingPrice || !costPrice) {
       return NextResponse.json(
-        { success: false, error: "Missing required fields: productName, targetPrice, costPrice" },
+        { error: 'Missing required fields: productName, sellingPrice, costPrice' },
         { status: 400 }
       );
     }
 
-    // 运行完整验证
-    const result = await runValidation({
-      productName: body.productName,
-      businessModel: (body.businessModel as BusinessModel) || "amazon_fba",
-      platform: (body.platform as Platform) || "amazon",
-      capitalLevel: (body.capitalLevel as CapitalLevel) || "growth",
-      riskTolerance: (body.riskTolerance as RiskTolerance) || "medium",
-      targetPrice: Number(body.targetPrice),
-      costPrice: Number(body.costPrice),
-      productUrl: body.productUrl,
-      productImageUrl: body.productImageUrl,
-      niche: body.niche,
-      videoStyles: body.videoStyles as VideoStyle[] | undefined,
-      listingLanguages: body.listingLanguages as string[] | undefined,
-      userId: body.userId,
+    // 1. 抓取产品数据（模拟）
+    const scrapedData = await scrapeProductData(productName, platform);
+    
+    // 2. 整合数据
+    const productMetrics = {
+      selling_price: parseFloat(sellingPrice),
+      cost_price: parseFloat(costPrice),
+      shipping_cost: parseFloat(shippingCost),
+      platform_fee_rate: parseFloat(platformFeeRate),
+      category: category || scrapedData.category,
+      monthly_sales: scrapedData.monthly_sales,
+      review_count: scrapedData.review_count,
+      avg_rating: scrapedData.avg_rating,
+      bsr_rank: scrapedData.bsr_rank,
+      competitor_count: scrapedData.competitor_count,
+      weight_kg: scrapedData.weight_kg,
+      fragile: scrapedData.fragile,
+      visual_appeal: scrapedData.visual_appeal,
+    };
+
+    // 3. 计算产品评分
+    const scoringResult = calculateProductScore(productMetrics);
+
+    // 4. 分析目标用户
+    const audienceProfile = analyzeTargetAudience({
+      category: productMetrics.category,
+      price: productMetrics.selling_price,
+      product_name: productName,
+      visual_appeal: productMetrics.visual_appeal,
     });
 
-    return NextResponse.json({
-      success: true,
-      data: result.report,
-      meta: {
-        creditsUsed: result.creditsUsed,
-        totalCost: result.totalCost,
+    // 5. 推荐推广渠道
+    const marketingRecommendation = recommendMarketingChannels(
+      {
+        category: productMetrics.category,
+        price: productMetrics.selling_price,
+        visual_appeal: productMetrics.visual_appeal,
       },
-    });
-  } catch (error: any) {
-    console.error("[VerifyKit API] Error:", error);
+      audienceProfile
+    );
+
+    // 6. 计算盈亏平衡 CPA
+    const netProfit = productMetrics.selling_price - productMetrics.cost_price - 
+                     productMetrics.shipping_cost - 
+                     (productMetrics.selling_price * productMetrics.platform_fee_rate);
+    const breakEvenCPA = netProfit;
+
+    // 7. 生成完整报告
+    const report = {
+      // 基础信息
+      product_name: productName,
+      platform,
+      category: productMetrics.category,
+      
+      // 评分结果
+      score: scoringResult.overall_score,
+      verdict: scoringResult.verdict,
+      dimensions: scoringResult.dimensions,
+      
+      // 关键指标
+      metrics: {
+        estimated_monthly_sales: scoringResult.metrics.estimated_monthly_sales,
+        net_margin: scoringResult.metrics.net_margin,
+        net_profit: netProfit,
+        break_even_cpa: breakEvenCPA,
+        competition_level: scoringResult.metrics.competition_level,
+        risk_level: scoringResult.metrics.risk_level,
+      },
+      
+      // 市场数据
+      market_data: {
+        monthly_sales: scrapedData.monthly_sales,
+        bsr_rank: scrapedData.bsr_rank,
+        review_count: scrapedData.review_count,
+        avg_rating: scrapedData.avg_rating,
+        competitor_count: scrapedData.competitor_count,
+        top_competitors: scrapedData.top_competitors.slice(0, 5),
+        price_history: scrapedData.price_history,
+        sales_trend: scrapedData.sales_trend,
+      },
+      
+      // 目标用户
+      target_audience: audienceProfile,
+      
+      // 营销建议
+      marketing: {
+        primary_channels: marketingRecommendation.primary_channels,
+        content_strategy: marketingRecommendation.content_strategy,
+        budget_allocation: marketingRecommendation.budget_allocation,
+        kpi_targets: marketingRecommendation.kpi_targets,
+      },
+      
+      // 建议和风险
+      recommendations: scoringResult.recommendations,
+      risks: scoringResult.risks,
+      
+      // 评论摘要
+      review_highlights: scrapedData.review_highlights,
+      
+      // 时间戳
+      generated_at: new Date().toISOString(),
+    };
+
+    return NextResponse.json(report, { status: 200 });
+  } catch (error) {
+    console.error('Verification error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || "Internal server error" },
+      { error: 'Failed to verify product' },
       { status: 500 }
     );
   }
-}
-
-export async function GET(request: NextRequest) {
-  // 简单的 credits 计算接口
-  const { searchParams } = new URL(request.url);
-  const styles = (searchParams.get("styles") || "ugc,demo,problem_solution").split(",");
-  const languages = (searchParams.get("languages") || "en").split(",");
-
-  const estimated = 10 + styles.length * 2 + languages.length * 6 + 5;
-
-  return NextResponse.json({
-    success: true,
-    data: {
-      estimatedCredits: estimated,
-      breakdown: {
-        baseVerification: 10,
-        videos: styles.length * 2,
-        listings: languages.length * 6,
-        roiSimulation: 5,
-      },
-    },
-  });
 }
