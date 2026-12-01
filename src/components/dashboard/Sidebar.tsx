@@ -7,10 +7,12 @@ import { useAuth } from '@/context/AuthContext';
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Overview', icon: '📊' },
   { href: '/dashboard/history', label: 'History', icon: '📋' },
+  { href: '/dashboard/outcomes', label: 'Outcomes', icon: '📈' },
   { href: '/dashboard/favorites', label: 'Favorites', icon: '⭐' },
   { href: '/dashboard/compare', label: 'Compare', icon: '⚖️' },
   { href: '/dashboard/profile', label: 'My Profile', icon: '👤' },
-  { href: '/dashboard/credits', label: 'Credits', icon: '💰' },
+  { href: '/dashboard/affiliate', label: 'Share & Earn', icon: '💰' },
+  { href: '/dashboard/credits', label: 'Credits', icon: '💳' },
   { href: '/dashboard/settings', label: 'Settings', icon: '⚙️' },
 ];
 
