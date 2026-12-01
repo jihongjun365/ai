@@ -1,6 +1,17 @@
 # VerifyKit 部署指南
 
-## 🚀 快速部署到 Vercel
+## 当前合作沙箱部署限制（重要）
+
+`/collaborate` 使用 `better-sqlite3` + 本地 SQLite。请部署在 **Node.js 20.20+ / 22 LTS 且具有持久磁盘**的单实例服务上，设置 `VERIFYKIT_DB_PATH` 指向该磁盘。
+
+- 数据库包含账号与会话，不能提交仓库、放在 public 目录或公开下载。
+- 生产环境使用 HTTPS，cookie 为 Secure + HttpOnly + SameSite=Strict。
+- 执行 `npm run db:backup` 使用 SQLite 在线备份 API；备份也包含敏感信息。
+- 以下旧 Vercel 说明不保证合作沙箱可用。无状态函数的本地目录不适合作为数据库；若要采用该部署方式，先迁移托管 PostgreSQL。
+- 资金功能只能用于模拟，无真实支付和提现。
+- 更完整的边界、接口和测试方式见 `PLATFORM_SANDBOX.md`。
+
+## 历史：静态/旧演示页面部署到 Vercel
 
 ### 方法 1：一键部署（推荐）
 

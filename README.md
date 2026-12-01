@@ -8,21 +8,21 @@ AI-powered product validation for cross-border sellers. 13-dimension scoring, vi
 
 ---
 
-> **2026-12-01 工程状态更正**：当前是本地演示，不是可收款的生产平台。
-> 注册、资料、积分、合作产品依赖浏览器存储；无真实跨用户接单、邮件审核或资金托管。
-> 产品验证可能使用模拟数据，分数与 ROI 不构成销售保证。历史营销描述不代表功能已接通。
-> 本轮修复及测试结果见 [REFACTOR_REPORT.md](REFACTOR_REPORT.md)，上线阻塞项见 [TODO.md](TODO.md)。
+> **2026-12-01 最新状态**：新增 `/collaborate` 服务端合作沙箱，支持 SQLite 持久化、独立服务端账号、角色权限、申请/确认/交付/修改/验收及模拟结算和退款。
+> 旧 `/dashboard`、积分与验证报告等模块仍使用本地演示数据，新旧账号不自动迁移。
+> 所有资金均为模拟；不能收款、托管真实资金或提现。部署需持久磁盘，不能直接把本地 SQLite 放到无状态 Serverless 上。
+> 操作及数据模型见 [PLATFORM_SANDBOX.md](PLATFORM_SANDBOX.md)，第一轮修复见 [REFACTOR_REPORT.md](REFACTOR_REPORT.md)，待办见 [TODO.md](TODO.md)。
 
 ### 本轮测试方式
 
 ```bash
 npm ci
-npm run check       # ESLint + TypeScript + 20 项单元/接口回归测试
+npm run check       # ESLint + TypeScript + 32 项单元/接口回归测试
 npm run build
 npm audit
 # 终端 1：启动生产构建
 npm run start -- --hostname 0.0.0.0 --port 3001
-# 终端 2：安装浏览器并运行 5 项端到端测试
+# 终端 2：安装浏览器并运行 9 项端到端测试
 npx playwright install --with-deps chromium
 npm run test:e2e
 ```

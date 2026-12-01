@@ -43,9 +43,9 @@ export default function HomePage() {
               <a href="#pricing" className="text-sm text-gray-600 hover:text-gray-900 transition-colors">
                 {t('pricing')}
               </a>
-              <a href="#faq" className="text-sm text-gray-600 hover:text-gray-900 transition-colors">
-                FAQ
-              </a>
+              <Link href="/collaborate" className="text-sm font-semibold text-indigo-600 hover:text-indigo-800">
+                {lang === 'zh' ? '合作工作台' : 'Collaboration Hub'}
+              </Link>
             </div>
 
             <div className="flex items-center gap-3">
@@ -77,6 +77,9 @@ export default function HomePage() {
       <section className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-4xl mx-auto">
+            <Link href="/collaborate" className="mx-auto mb-5 block w-fit rounded-full bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+              {lang === 'zh' ? '进入合作工作台 · 卖家发单 / 创作者接单 →' : 'Collaboration Hub · Post a brief / Find a project →'}
+            </Link>
             {/* Badge */}
             <div className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-200 rounded-full mb-6">
               <span className="relative flex h-2 w-2">

@@ -35,3 +35,10 @@ next-env.d.ts
 # browser test artifacts
 /test-results/
 /playwright-report/
+
+# server sandbox data
+/data/
+*.sqlite-wal
+*.sqlite-shm
+
+/backups/
