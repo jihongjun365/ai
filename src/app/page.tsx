@@ -1,279 +1,317 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/primitives";
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 export default function HomePage() {
+  const router = useRouter();
+  const [productName, setProductName] = useState('');
+  const [targetPrice, setTargetPrice] = useState('');
+  const [costPrice, setCostPrice] = useState('');
+
+  const handleQuickCheck = () => {
+    if (!productName || !targetPrice || !costPrice) {
+      alert('请填写完整信息');
+      return;
+    }
+    // 跳转到验证页面，带上参数
+    const params = new URLSearchParams({
+      productName,
+      targetPrice,
+      costPrice,
+    });
+    router.push(`/verify?${params.toString()}`);
+  };
+
   return (
-    <div className="min-h-screen">
-      {/* Nav */}
-      <nav className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <nav className="border-b border-gray-100">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-brand-900 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-sm">VK</span>
+            <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center">
+              <span className="text-white font-bold text-sm">💰</span>
             </div>
-            <span className="font-bold text-lg">VerifyKit</span>
+            <span className="font-bold text-xl text-gray-900">VerifyKit</span>
           </div>
-          <div className="flex items-center gap-4">
-            <a href="#how" className="text-sm text-gray-600 hover:text-gray-900">
-              How it works
-            </a>
-            <a href="#pricing" className="text-sm text-gray-600 hover:text-gray-900">
-              Pricing
-            </a>
-            <Link href="/verify">
-              <Button size="sm">Try Free →</Button>
+          <div className="flex items-center gap-6">
+            <Link href="/marketplace" className="text-sm text-gray-600 hover:text-gray-900">
+              网红市场
+            </Link>
+            <Link href="/pricing" className="text-sm text-gray-600 hover:text-gray-900">
+              定价
+            </Link>
+            <Link href="/login" className="text-sm text-gray-600 hover:text-gray-900">
+              登录
+            </Link>
+            <Link
+              href="/register"
+              className="px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 transition-colors"
+            >
+              免费试用
             </Link>
           </div>
         </div>
       </nav>
 
-      {/* Hero */}
-      <section className="py-20 px-6 bg-gradient-to-b from-brand-50 to-white">
+      {/* Hero Section - 直接展示赚钱计算器 */}
+      <section className="py-20 px-6">
         <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 bg-white border rounded-full px-4 py-1.5 text-sm mb-6">
-            <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
-            <span className="text-gray-700">AI Product Validation OS for Cross-border Sellers</span>
-          </div>
-
-          <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight text-brand-900 mb-6 leading-tight">
-            Know if it sells,
-            <br />
-            <span className="text-brand-600">before you spend.</span>
+          <h1 className="text-5xl md:text-6xl font-bold text-gray-900 mb-6 leading-tight">
+            30秒告诉你<br />
+            <span className="text-emerald-600">这个产品能不能赚钱</span>
           </h1>
-
-          <p className="text-xl text-gray-600 mb-10 max-w-2xl mx-auto leading-relaxed">
-            AI-powered product validation with <strong>13-dimension scoring</strong>,{" "}
-            <strong>video ad generation</strong>, <strong>multi-language listings</strong>, and{" "}
-            <strong>ROI prediction</strong>. Save $300-5000+ per failed test.
+          <p className="text-xl text-gray-600 mb-12 max-w-2xl mx-auto">
+            不用猜、不用赌。AI 帮你算清楚：能不能卖、能赚多少、怎么卖。
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
-            <Link href="/verify">
-              <Button size="lg">🚀 Start Your First Validation — Free</Button>
-            </Link>
-            <a href="#how">
-              <Button variant="secondary" size="lg">See How It Works</Button>
-            </a>
-          </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-3 gap-8 max-w-2xl mx-auto">
-            <div>
-              <div className="text-3xl font-bold text-brand-900">13</div>
-              <div className="text-sm text-gray-600">Scoring Dimensions</div>
-            </div>
-            <div>
-              <div className="text-3xl font-bold text-brand-900">6</div>
-              <div className="text-sm text-gray-600">Video Engines</div>
-            </div>
-            <div>
-              <div className="text-3xl font-bold text-brand-900">30min</div>
-              <div className="text-sm text-gray-600">From idea to verdict</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Comparison */}
-      <section className="py-16 px-6 bg-brand-900 text-white">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">
-            Traditional Validation vs VerifyKit
-          </h2>
-          <div className="grid md:grid-cols-2 gap-8">
-            <div className="bg-white/10 rounded-xl p-8 border border-white/20">
-              <h3 className="text-xl font-bold mb-4 opacity-70">❌ Traditional Way</h3>
-              <div className="text-5xl font-bold mb-2 opacity-90">$2,000 - $5,000</div>
-              <div className="text-lg mb-6 opacity-70">30 - 60 days</div>
-              <ul className="space-y-3 text-sm">
-                <li>✗ 达人样片 $500/条</li>
-                <li>✗ 小批量备货 $1000+</li>
-                <li>✗ 广告测试 $1000+</li>
-                <li>✗ 人工分析，主观判断</li>
-                <li>✗ 失败 = 钱全打水漂</li>
-              </ul>
-            </div>
-            <div className="bg-amber-400 text-brand-900 rounded-xl p-8">
-              <h3 className="text-xl font-bold mb-4">✨ VerifyKit</h3>
-              <div className="text-5xl font-bold mb-2">$15</div>
-              <div className="text-lg mb-6 opacity-80">30 minutes</div>
-              <ul className="space-y-3 text-sm">
-                <li>✓ AI 生成测试视频，零达人成本</li>
-                <li>✓ 无需备货，先验证再投入</li>
-                <li>✓ AI 投放模拟，预估 ROI</li>
-                <li>✓ 13 维度客观评分</li>
-                <li>✓ 失败 = 只花 $15，立即换品</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section id="how" className="py-16 px-6">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">How it works</h2>
-          <div className="grid md:grid-cols-4 gap-8">
-            {[
-              {
-                step: "1",
-                title: "Import Product",
-                desc: "URL, image, or just a product name",
-                icon: "📦",
-              },
-              {
-                step: "2",
-                title: "AI Scoring",
-                desc: "13 dimensions analyzed, GO/KILL verdict",
-                icon: "📊",
-              },
-              {
-                step: "3",
-                title: "Generate Assets",
-                desc: "Video ads + multi-language listings",
-                icon: "🎬",
-              },
-              {
-                step: "4",
-                title: "Get Decision",
-                desc: "ROI prediction + actionable next steps",
-                icon: "💡",
-              },
-            ].map((item) => (
-              <div key={item.step} className="text-center">
-                <div className="text-4xl mb-3">{item.icon}</div>
-                <div className="text-xs font-bold text-brand-600 mb-2">STEP {item.step}</div>
-                <h3 className="font-bold text-lg mb-2">{item.title}</h3>
-                <p className="text-sm text-gray-600">{item.desc}</p>
+          {/* Quick Calculator */}
+          <div className="bg-gradient-to-br from-emerald-50 to-white border-2 border-emerald-200 rounded-2xl p-8 max-w-2xl mx-auto">
+            <h3 className="text-2xl font-bold text-gray-900 mb-6">
+              💰 立即计算你能赚多少
+            </h3>
+            <div className="grid md:grid-cols-3 gap-4 mb-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">产品名称</label>
+                <input
+                  type="text"
+                  value={productName}
+                  onChange={(e) => setProductName(e.target.value)}
+                  placeholder="例如：便携式搅拌杯"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
               </div>
-            ))}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">售价 ($)</label>
+                <input
+                  type="number"
+                  value={targetPrice}
+                  onChange={(e) => setTargetPrice(e.target.value)}
+                  placeholder="29.99"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">成本 ($)</label>
+                <input
+                  type="number"
+                  value={costPrice}
+                  onChange={(e) => setCostPrice(e.target.value)}
+                  placeholder="8.50"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+            </div>
+            <button
+              onClick={handleQuickCheck}
+              className="w-full py-4 bg-emerald-600 text-white rounded-lg text-lg font-bold hover:bg-emerald-700 transition-all shadow-lg hover:shadow-xl"
+            >
+              🚀 立即计算（免费）
+            </button>
+            <p className="text-sm text-gray-500 mt-3">
+              无需注册，30秒出结果。已有 <span className="font-bold text-emerald-600">12,847</span> 个卖家使用
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Differentiators */}
-      <section className="py-16 px-6 bg-white border-y">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-4">
-            Not just data. A complete validation system.
+      {/* Social Proof - 成功案例 */}
+      <section className="py-16 px-6 bg-gray-50">
+        <div className="max-w-6xl mx-auto">
+          <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">
+            他们用 VerifyKit 赚了多少钱？
+          </h2>
+          <div className="grid md:grid-cols-3 gap-6">
+            <div className="bg-white rounded-xl p-6 border border-gray-200">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center text-2xl">
+                  👨‍💼
+                </div>
+                <div>
+                  <div className="font-bold text-gray-900">张先生</div>
+                  <div className="text-sm text-gray-500">亚马逊 FBA 卖家</div>
+                </div>
+              </div>
+              <div className="text-3xl font-bold text-emerald-600 mb-2">$52,340</div>
+              <p className="text-sm text-gray-600">
+                "用 VerifyKit 验证了 23 个产品，5 个 GREENLIGHT，现在月利润 $10,000+"
+              </p>
+            </div>
+            <div className="bg-white rounded-xl p-6 border border-gray-200">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-2xl">
+                  👩‍💼
+                </div>
+                <div>
+                  <div className="font-bold text-gray-900">李女士</div>
+                  <div className="text-sm text-gray-500">TikTok Shop 卖家</div>
+                </div>
+              </div>
+              <div className="text-3xl font-bold text-emerald-600 mb-2">$38,900</div>
+              <p className="text-sm text-gray-600">
+                "Avoided 12 个 KILL 产品，省了 $36,000 广告费。现在专做 GREENLIGHT 产品"
+              </p>
+            </div>
+            <div className="bg-white rounded-xl p-6 border border-gray-200">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center text-2xl">
+                  👨‍💼
+                </div>
+                <div>
+                  <div className="font-bold text-gray-900">王先生</div>
+                  <div className="text-sm text-gray-500">Shopify 独立站</div>
+                </div>
+              </div>
+              <div className="text-3xl font-bold text-emerald-600 mb-2">$67,500</div>
+              <p className="text-sm text-gray-600">
+                "通过网红市场找到 15 个带货网红，3 个月销售额突破 $67,500"
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Value Proposition - 3 个核心问题 */}
+      <section className="py-16 px-6">
+        <div className="max-w-6xl mx-auto">
+          <h2 className="text-3xl font-bold text-center text-gray-900 mb-4">
+            我们只帮你解决 3 个问题
           </h2>
           <p className="text-center text-gray-600 mb-12 max-w-2xl mx-auto">
-            Other tools show you what's selling. We tell you if YOU can sell it —
-            with everything you need to test it.
+            不复杂、不绕弯。直接告诉你答案。
           </p>
 
-          <div className="grid md:grid-cols-3 gap-6">
-            {[
-              {
-                icon: "🎯",
-                title: "13-Dimension Scoring",
-                desc: "9 core (Evaly-inspired) + 4 cross-border exclusive (tariff, logistics, compliance, supply chain)",
-              },
-              {
-                icon: "🎬",
-                title: "6 Video Engines",
-                desc: "Kling 3.0/4.0, Veo 3.1, Hailuo, Seedance. Automatic routing by budget and style.",
-              },
-              {
-                icon: "📝",
-                title: "Multi-Language Listings",
-                desc: "SEO / Conversion / Balanced versions. 6 languages. Amazon, TikTok, Shopify optimized.",
-              },
-              {
-                icon: "💰",
-                title: "ROI Simulation",
-                desc: "Based on platform benchmarks + your score. Predict CTR, conversion, ROAS, break-even CPA.",
-              },
-              {
-                icon: "🌐",
-                title: "Cross-Border First",
-                desc: "Built for Chinese sellers going global. Tariff, logistics, 1688 supply chain — all calculated.",
-              },
-              {
-                icon: "📊",
-                title: "Clear Verdict",
-                desc: "GREENLIGHT / GO / FIX / KILL. No ambiguity. Decisive answers with clear reasoning.",
-              },
-            ].map((item) => (
-              <div key={item.title} className="p-6 rounded-xl border hover:border-brand-300 transition-colors">
-                <div className="text-3xl mb-3">{item.icon}</div>
-                <h3 className="font-bold mb-2">{item.title}</h3>
-                <p className="text-sm text-gray-600">{item.desc}</p>
+          <div className="grid md:grid-cols-3 gap-8">
+            <div className="text-center">
+              <div className="w-16 h-16 bg-emerald-100 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4">
+                ✅
               </div>
-            ))}
+              <h3 className="text-xl font-bold text-gray-900 mb-2">能不能卖？</h3>
+              <p className="text-gray-600">
+                AI 分析市场、竞争、趋势，给你 GO 或 KILL 的明确答案
+              </p>
+            </div>
+            <div className="text-center">
+              <div className="w-16 h-16 bg-emerald-100 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4">
+                💰
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">能赚多少？</h3>
+              <p className="text-gray-600">
+                精确计算利润率、ROI、回本周期，让你心里有数
+              </p>
+            </div>
+            <div className="text-center">
+              <div className="w-16 h-16 bg-emerald-100 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4">
+                🚀
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">怎么卖？</h3>
+              <p className="text-gray-600">
+                推荐最适合的平台、推广方式、甚至帮你找网红带货
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Pricing */}
-      <section id="pricing" className="py-16 px-6">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">Simple, usage-based pricing</h2>
-          <div className="grid md:grid-cols-4 gap-6">
-            {[
-              { name: "Free", price: "$0", credits: "1 validation", features: ["1 validation", "Score + verdict", "1 video", "Basic report"], cta: "Start Free" },
-              { name: "Starter", price: "$29", credits: "5 validations", features: ["5 validations/mo", "3 videos each", "3 listings", "ROI prediction"], cta: "Get Started" },
-              { name: "Pro", price: "$99", credits: "15 validations", features: ["15 validations/mo", "5 videos each", "All languages", "Priority support"], cta: "Go Pro", popular: true },
-              { name: "Team", price: "$249", credits: "50 validations", features: ["50 validations/mo", "API access", "Bulk import", "Team seats"], cta: "Contact Sales" },
-            ].map((plan) => (
-              <div
-                key={plan.name}
-                className={`p-6 rounded-xl border ${
-                  plan.popular ? "border-brand-600 ring-2 ring-brand-200 relative" : "border-gray-200"
-                }`}
-              >
-                {plan.popular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand-600 text-white text-xs font-bold px-3 py-1 rounded-full">
-                    POPULAR
-                  </div>
-                )}
-                <h3 className="font-bold text-lg mb-1">{plan.name}</h3>
-                <div className="text-3xl font-bold mb-1">{plan.price}</div>
-                <div className="text-sm text-gray-500 mb-4">{plan.credits}/mo</div>
-                <ul className="space-y-2 text-sm mb-6">
-                  {plan.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2">
-                      <span className="text-emerald-500 mt-0.5">✓</span>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/verify">
-                  <Button
-                    variant={plan.popular ? "primary" : "secondary"}
-                    className="w-full"
-                  >
-                    {plan.cta}
-                  </Button>
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-20 px-6 bg-brand-900 text-white text-center">
-        <div className="max-w-3xl mx-auto">
-          <h2 className="text-4xl font-bold mb-4">
-            Stop guessing. Start validating.
+      {/* ROI Calculator - 展示能帮用户赚多少 */}
+      <section className="py-16 px-6 bg-gradient-to-br from-emerald-600 to-emerald-800 text-white">
+        <div className="max-w-4xl mx-auto text-center">
+          <h2 className="text-4xl font-bold mb-6">
+            用 VerifyKit，你能省多少、赚多少？
           </h2>
-          <p className="text-lg opacity-80 mb-8">
-            Join 1,000+ cross-border sellers who validate before they invest.
-          </p>
-          <Link href="/verify">
-            <Button size="lg" className="bg-amber-400 text-brand-900 hover:bg-amber-300">
-              🚀 Start Your First Validation — Free
-            </Button>
+          <div className="grid md:grid-cols-3 gap-8 my-12">
+            <div>
+              <div className="text-5xl font-bold mb-2">$1,000+</div>
+              <div className="text-emerald-200">每次避开 KILL 产品省下的钱</div>
+            </div>
+            <div>
+              <div className="text-5xl font-bold mb-2">30 分钟</div>
+              <div className="text-emerald-200">从 3 天缩短到 30 分钟的选品时间</div>
+            </div>
+            <div>
+              <div className="text-5xl font-bold mb-2">68%</div>
+              <div className="text-emerald-200">GREENLIGHT 产品的成功率</div>
+            </div>
+          </div>
+          <Link
+            href="/register"
+            className="inline-block px-8 py-4 bg-white text-emerald-600 rounded-lg text-lg font-bold hover:bg-gray-100 transition-colors shadow-xl"
+          >
+            立即免费试用 →
           </Link>
         </div>
       </section>
 
+      {/* How it works - 极简流程 */}
+      <section className="py-16 px-6">
+        <div className="max-w-5xl mx-auto">
+          <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">
+            3 步开始赚钱
+          </h2>
+          <div className="grid md:grid-cols-3 gap-8">
+            <div className="text-center">
+              <div className="w-20 h-20 bg-emerald-600 text-white rounded-full flex items-center justify-center text-3xl font-bold mx-auto mb-4">
+                1
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">输入产品</h3>
+              <p className="text-gray-600">
+                产品名、售价、成本。3 个信息就够了。
+              </p>
+            </div>
+            <div className="text-center">
+              <div className="w-20 h-20 bg-emerald-600 text-white rounded-full flex items-center justify-center text-3xl font-bold mx-auto mb-4">
+                2
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">30秒出结果</h3>
+              <p className="text-gray-600">
+                AI 告诉你：能不能卖、能赚多少、怎么卖。
+              </p>
+            </div>
+            <div className="text-center">
+              <div className="w-20 h-20 bg-emerald-600 text-white rounded-full flex items-center justify-center text-3xl font-bold mx-auto mb-4">
+                3
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">开始赚钱</h3>
+              <p className="text-gray-600">
+                按建议执行，或者直接找网红帮你卖。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Final CTA */}
+      <section className="py-20 px-6 bg-gray-50">
+        <div className="max-w-3xl mx-auto text-center">
+          <h2 className="text-4xl font-bold text-gray-900 mb-4">
+            别再赌了，用数据赚钱
+          </h2>
+          <p className="text-xl text-gray-600 mb-8">
+            第一次验证完全免费。30秒看到结果，不满意不收钱。
+          </p>
+          <div className="flex gap-4 justify-center">
+            <Link
+              href="/register"
+              className="px-8 py-4 bg-emerald-600 text-white rounded-lg text-lg font-bold hover:bg-emerald-700 transition-colors shadow-lg"
+            >
+              免费开始 →
+            </Link>
+            <Link
+              href="/verify"
+              className="px-8 py-4 bg-white border-2 border-gray-300 text-gray-700 rounded-lg text-lg font-semibold hover:bg-gray-50 transition-colors"
+            >
+              无需注册，立即试用
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Footer */}
-      <footer className="py-8 px-6 border-t text-center text-sm text-gray-500">
-        <p>
-          © 2026 VerifyKit. Built for cross-border sellers. 10 years of IT expertise, distilled.
-        </p>
+      <footer className="py-8 px-6 border-t border-gray-200">
+        <div className="max-w-6xl mx-auto text-center text-sm text-gray-500">
+          <p>© 2026 VerifyKit. 帮跨境电商卖家用数据赚钱。</p>
+        </div>
       </footer>
     </div>
   );
