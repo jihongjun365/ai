@@ -20,7 +20,8 @@ export default function RegisterPage() {
 
     const result = await signUp({ email, password, name });
     if (result.success) {
-      router.push('/dashboard');
+      // 注册成功后跳转到商业问卷调研
+      router.push('/onboarding');
     } else {
       setError(result.error || 'Registration failed');
     }

@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { href: '/dashboard/history', label: 'History', icon: '📋' },
   { href: '/dashboard/favorites', label: 'Favorites', icon: '⭐' },
   { href: '/dashboard/compare', label: 'Compare', icon: '⚖️' },
+  { href: '/dashboard/profile', label: 'My Profile', icon: '👤' },
   { href: '/dashboard/credits', label: 'Credits', icon: '💰' },
   { href: '/dashboard/settings', label: 'Settings', icon: '⚙️' },
 ];
