@@ -179,7 +179,7 @@ export interface CreditLog {
   id: string;
   userId: string;
   amount: number; // 正数=增加，负数=消耗
-  type: "signup" | "purchase" | "verification" | "video" | "listing" | "refund";
+  type: "signup" | "purchase" | "verification" | "video" | "listing" | "refund" | "bonus" | "affiliate";
   description: string;
   createdAt: Date;
 }
