@@ -1,6 +1,6 @@
 import { describe,it,expect,beforeEach,afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
-import { openWenlu,WenluService,WenluError } from '../backend/service';
+import { openWenlu,WenluService,WenluError } from '../backend/legacy/service';
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 describe('Wenlu invitation and consent boundaries',()=>{
  let s:WenluService;

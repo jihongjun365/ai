@@ -1269,7 +1269,7 @@ class UserControl(BaseModel):
 
 @app.get('/api/wenlu/intro/admin',response_class=HTMLResponse)
 def admin_html():
-    html=(Path(__file__).parent/'admin.html').read_text(encoding='utf-8')
+    html=(Path(__file__).parent/'admin'/'index.html').read_text(encoding='utf-8')
     return HTMLResponse(html,headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"})
 
 

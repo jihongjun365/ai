@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { TAGS } from '../shared/tags';
+import { TAGS } from '../../shared/tags';
 
 export class WenluError extends Error { constructor(public status:number, message:string) { super(message); } }
 const fail = (status:number, message:string):never => { throw new WenluError(status,message); };

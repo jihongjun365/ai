@@ -5,8 +5,8 @@
 ## 目录
 
 - `wenlu/web`、`src/app/wenlu`：Next.js 网页及入口；根路径跳转至 `/wenlu`。
-- `wenlu/backend/python`：FastAPI 问路业务、数据库、模型接口和独立运营后台；`/admin` 经 Next 转发。
-- `wenlu/backend/*.ts`：旧问路业务实现及其历史测试依赖，不再承接网页 API。
+- `wenlu/backend/python`：FastAPI 问路业务、数据库、模型接口和独立运营后台（页面文件在 `admin/`）；`/admin` 经 Next 转发；嵌入式预览可打开 `/admin-access`，点击按钮在新窗口进入后台。
+- `wenlu/backend/legacy/`：旧问路业务实现及其历史测试依赖，不再承接网页 API。
 - `wenlu/shared`、`wenlu/tests`、`wenlu/docs`：共享标签、测试和产品文档。
 - `android`、`ios`、`wenlu/mobile`：实验性 Capacitor 客户端工程，不是已发布安装包。
 - `docker-compose.backend.yml`：FastAPI 的 SQLite 过渡部署配置。

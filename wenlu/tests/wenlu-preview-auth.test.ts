@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { openWenlu, WenluService } from '../backend/service';
-import { GET, POST } from '../backend/routes';
+import { openWenlu, WenluService } from '../backend/legacy/service';
+import { GET, POST } from '../backend/legacy/routes';
 
 const dir = mkdtempSync(join(tmpdir(), 'wenlu-auth-'));
 const originalDb = process.env.WENLU_DB_PATH;
