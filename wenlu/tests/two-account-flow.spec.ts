@@ -89,6 +89,18 @@ test('two accounts: AI topic, consent, recommendation, answer and two-way messag
     await expect(ca.getByText('已连接')).toBeVisible();await expect(cb.getByText('已连接')).toBeVisible();
     await ca.getByLabel('消息内容').fill('你好，感谢交流');await ca.getByRole('button',{name:'发送'}).click();await expect(cb.getByText('你好，感谢交流')).toBeVisible();
     await cb.getByLabel('消息内容').fill('你好，很高兴交流');await cb.getByRole('button',{name:'发送'}).click();await expect(ca.getByText('你好，很高兴交流')).toBeVisible();
+    // Block new websocket connections while keeping normal page/API requests online.
+    // A pending message must survive a reload and be sent once connectivity returns.
+    let blockSockets=true;await pa.routeWebSocket('**/api/wenlu/chat/*/socket', ws => {if(blockSockets)ws.close();else ws.connectToServer();});
+    await ca.getByRole('button',{name:'关闭'}).click();await pa.getByRole('button',{name:'打开私信'}).click();
+    await expect(ca.getByText('连接中断，正在重试…')).toBeVisible();
+    await ca.getByLabel('消息内容').fill('离线待发测试');await ca.getByRole('button',{name:'发送'}).click();
+    await expect(ca.getByText('发送中，等待服务端确认…')).toBeVisible();
+    await pa.reload(); await nav(pa,'联系人'); await pa.getByRole('button',{name:'打开私信'}).click();
+    await expect(ca.getByText('离线待发测试')).toBeVisible();await expect(ca.getByText('发送中，等待服务端确认…')).toBeVisible();
+    blockSockets=false;await pa.reload();await nav(pa,'联系人');await pa.getByRole('button',{name:'打开私信'}).click();
+    await expect(cb.getByText('离线待发测试')).toBeVisible({timeout:15000});
+    await expect(ca.getByText('发送中，等待服务端确认…')).toHaveCount(0,{timeout:15000});
     await ca.getByRole('button',{name:'查看资料授权'}).click(); const profileA=pa.getByRole('dialog',{name:'连接资料'});
     await expect(profileA.getByText('对方尚未授权分享完整资料。')).toBeVisible();
     pa.once('dialog',dialog=>dialog.accept());await profileA.getByRole('button',{name:'向对方分享我的完整资料'}).click();
@@ -101,7 +113,7 @@ test('two accounts: AI topic, consent, recommendation, answer and two-way messag
 
     await pb.reload(); await nav(pb,'联系人');await pb.getByRole('button',{name:'打开私信'}).click();await expect(pb.getByText('你好，感谢交流')).toBeVisible();
     const encrypted=db.prepare("SELECT body,body_encrypted FROM wl_direct_messages WHERE client_id!='initial-request' AND match_id IN (SELECT id FROM wl_intro_requests WHERE requester_id=?)").all(b.user.id) as {body:string;body_encrypted:number}[];
-    expect(encrypted.length).toBe(2);expect(encrypted.every(x=>x.body_encrypted===1&&!x.body.includes('你好'))).toBe(true);
+    expect(encrypted.length).toBe(3);expect(encrypted.every(x=>x.body_encrypted===1&&!x.body.includes('你好'))).toBe(true);
     await ca.getByRole('button',{name:'关闭'}).click(); await pb.getByRole('dialog',{name:'交流消息'}).getByRole('button',{name:'关闭'}).click();
     await pa.reload();await nav(pa,'联系人');
     const socialA=pa.locator('section').filter({has:pa.getByRole('heading',{name:'关注与私密群聊'})});

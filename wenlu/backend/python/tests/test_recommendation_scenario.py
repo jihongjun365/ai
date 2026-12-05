@@ -49,3 +49,29 @@ def test_recommendation_example_rank_and_send(tmp_path, monkeypatch):
         assert [x['name'] for x in after['suggestions']]==['候选乙']
         assert c.get('/api/wenlu/notifications',headers=h(2)).json()[0]['kind']=='recommendation'
         print('模拟结果：甲匹配2个标签、乙1个；丙未授权和丁无重合被排除；发送甲后不再重复推荐。')
+
+
+def test_disabled_user_cannot_be_suggested_or_sent(tmp_path, monkeypatch):
+    path=tmp_path/'disabled.sqlite'; initialize_sqlite(str(path)); now=int(time.time()*1000)
+    owner,admin,candidate=[str(uuid.uuid4()) for _ in range(3)];qid=str(uuid.uuid4());token='b'*64
+    with sqlite3.connect(path) as c:
+        for uid in (owner,admin,candidate):c.execute('INSERT INTO wl_users VALUES(?,?,?,?)',(uid,uid+'@example.test','pw',now))
+        c.execute('INSERT INTO wl_sessions VALUES(?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),admin,now+60000))
+        c.execute('INSERT INTO wl_questions VALUES(?,?,?,?,?,?,?,?)',(qid,owner,'title','summary','goal','published',now,now))
+        c.execute('INSERT INTO wl_question_permissions VALUES(?,1)',(qid,))
+        c.execute('INSERT INTO wl_onboarding VALUES(?,?,?,?,?,?,?,?)',(candidate,'Candidate','北京','创始人','初创','服务',json.dumps(['客户增长']),now))
+        c.execute('INSERT INTO wl_profiles VALUES(?,?,?,?,?,?,?,?,?)',(candidate,'Candidate','北京','服务','经验','标签','',1,now))
+    monkeypatch.setattr(module,'DB_PATH',str(path));monkeypatch.setattr(module,'PREVIEW',True);monkeypatch.setenv('WENLU_ADMIN_EMAILS',admin+'@example.test')
+    h={'origin':'http://testserver','x-wenlu-session':token}
+    with TestClient(module.app) as c:
+        with sqlite3.connect(path) as db:
+            db.execute('INSERT INTO wl_question_topics VALUES(?,?,?,?)',(qid,owner,json.dumps(['客户增长']),now))
+            db.execute('INSERT INTO wl_reco_preferences VALUES(?,?,?)',(candidate,1,now))
+            db.execute('INSERT INTO wl_user_controls VALUES(?,?,?)',(candidate,1,now))
+        assert c.get('/api/wenlu/recommendation/suggestions?id='+qid,headers=h).json()['suggestions']==[]
+        assert c.post('/api/wenlu/recommendation/send',headers=h,json={'questionId':qid,'recipientId':candidate}).status_code==400
+        with sqlite3.connect(path) as db:
+            db.execute('UPDATE wl_user_controls SET disabled=0 WHERE user_id=?',(candidate,))
+            db.execute('INSERT INTO wl_user_controls VALUES(?,?,?)',(owner,1,now))
+        assert c.get('/api/wenlu/recommendation/suggestions?id='+qid,headers=h).status_code==404
+        assert c.post('/api/wenlu/recommendation/send',headers=h,json={'questionId':qid,'recipientId':candidate}).status_code==400

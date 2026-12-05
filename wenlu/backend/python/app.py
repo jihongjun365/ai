@@ -704,14 +704,14 @@ def suggest_candidates(id: uuid.UUID, request: Request):
         admins = [x.strip().lower() for x in os.getenv('WENLU_ADMIN_EMAILS','').split(',') if x.strip()]
         if user['email'].lower() not in admins:
             raise HTTPException(403,'无管理权限 / Administrator access required')
-        q = connection.execute("SELECT t.topics,q.user_id FROM wl_question_topics t JOIN wl_questions q ON q.id=t.question_id JOIN wl_question_permissions p ON p.question_id=q.id WHERE q.id=? AND q.status='published' AND p.feed_allowed=1",(str(id),)).fetchone()
+        q = connection.execute("SELECT t.topics,q.user_id FROM wl_question_topics t JOIN wl_questions q ON q.id=t.question_id JOIN wl_question_permissions p ON p.question_id=q.id WHERE q.id=? AND q.status='published' AND p.feed_allowed=1 AND NOT EXISTS(SELECT 1 FROM wl_user_controls d WHERE d.user_id=q.user_id AND d.disabled=1)",(str(id),)).fetchone()
         if not q:
             raise HTTPException(404,'问题未授权或未确认话题 / Question unavailable or topics not confirmed')
         topics = set(json.loads(q['topics']))
         rows = connection.execute("""SELECT o.user_id,o.name,o.city,o.industry,o.topics FROM wl_onboarding o
             JOIN wl_profiles p ON p.user_id=o.user_id AND p.available=1
             JOIN wl_reco_preferences consent ON consent.user_id=o.user_id AND consent.enabled=1
-            WHERE o.user_id<>? AND NOT EXISTS(SELECT 1 FROM wl_recommendations r WHERE r.question_id=? AND r.recipient_id=o.user_id)
+            WHERE o.user_id<>? AND NOT EXISTS(SELECT 1 FROM wl_user_controls d WHERE d.user_id=o.user_id AND d.disabled=1) AND NOT EXISTS(SELECT 1 FROM wl_recommendations r WHERE r.question_id=? AND r.recipient_id=o.user_id)
             ORDER BY o.user_id LIMIT 1000""",(q['user_id'],str(id))).fetchall()
         suggestions=[]
         for row in rows:
@@ -742,8 +742,8 @@ def send_suggestion(payload: SendSuggestion, request: Request):
         if user['email'].lower() not in [x.strip().lower() for x in os.getenv('WENLU_ADMIN_EMAILS','').split(',') if x.strip()]:
             raise HTTPException(403,'无管理权限 / Administrator access required')
         connection.execute('BEGIN IMMEDIATE')
-        question = connection.execute("SELECT q.user_id,t.topics FROM wl_questions q JOIN wl_question_topics t ON t.question_id=q.id JOIN wl_question_permissions p ON p.question_id=q.id WHERE q.id=? AND q.status='published' AND p.feed_allowed=1", (qid,)).fetchone()
-        candidate = connection.execute('SELECT o.topics FROM wl_onboarding o JOIN wl_profiles p ON p.user_id=o.user_id AND p.available=1 JOIN wl_reco_preferences c ON c.user_id=o.user_id AND c.enabled=1 WHERE o.user_id=?',(rid,)).fetchone()
+        question = connection.execute("SELECT q.user_id,t.topics FROM wl_questions q JOIN wl_question_topics t ON t.question_id=q.id JOIN wl_question_permissions p ON p.question_id=q.id WHERE q.id=? AND q.status='published' AND p.feed_allowed=1 AND NOT EXISTS(SELECT 1 FROM wl_user_controls d WHERE d.user_id=q.user_id AND d.disabled=1)", (qid,)).fetchone()
+        candidate = connection.execute('SELECT o.topics FROM wl_onboarding o JOIN wl_profiles p ON p.user_id=o.user_id AND p.available=1 JOIN wl_reco_preferences c ON c.user_id=o.user_id AND c.enabled=1 WHERE o.user_id=? AND NOT EXISTS(SELECT 1 FROM wl_user_controls d WHERE d.user_id=o.user_id AND d.disabled=1)',(rid,)).fetchone()
         if not question or not candidate or question['user_id']==rid:
             raise HTTPException(400,'推荐条件已改变 / Candidate or question no longer eligible')
         overlap = sorted(set(json.loads(question['topics'])) & set(json.loads(candidate['topics'])))
