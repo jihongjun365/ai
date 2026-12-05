@@ -1,29 +1,11 @@
-import type { Metadata } from "next";
-import "./globals.css";
-import { AuthProvider } from "@/context/AuthContext";
-import { LanguageProvider } from "@/context/LanguageContext";
-
+import type { Metadata } from 'next';
+import './globals.css';
 
 export const metadata: Metadata = {
-  title: "VerifyKit - AI 产品验证 + 网红广告匹配平台",
-  description:
-    "验证产品能不能赚钱，匹配最适合的 KOC 网红帮你带货。AI 驱动的选品验证 + 网红广告匹配，跨境电商卖家的赚钱利器。",
+  title: '问路 Wenlu | 好问题，遇见对的人',
+  description: '从一个真实问题开始，连接愿意交流的人。',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html lang="zh">
-      <body className={`font-sans antialiased bg-gray-50`}>
-        <LanguageProvider>
-          <AuthProvider>
-            {children}
-          </AuthProvider>
-        </LanguageProvider>
-      </body>
-    </html>
-  );
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="zh"><body className="font-sans antialiased bg-gray-50">{children}</body></html>;
 }

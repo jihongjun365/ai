@@ -24,7 +24,7 @@
 
 ## 复现隔离双账号测试
 
-需要事先安装依赖和 Chromium。使用专用临时空数据库，禁止对真实数据库运行。运行模型模拟服务：`.venv/bin/python wenlu/tests/mock_model.py`。设置后端 `WENLU_DB_PATH` 为 `/tmp/` 下的全新文件，`WENLU_PREVIEW_BEARER=1`，`WENLU_ADMIN_EMAILS=owner@e2e.test`，`AGENT_BASE_URL=http://127.0.0.1:8010/v1`，`AGENT_API_KEY=mock`，`AGENT_MODEL=mock-model`；FastAPI 另配置测试用 32 字节 Base64 `WENLU_MESSAGE_KEY`。先使用 `WENLU_DB_PATH=/tmp/你的隔离数据库.sqlite .venv/bin/python -m wenlu.backend.python.init_db` 初始化旧 SQLite 基础表，再启动 FastAPI（默认本机 8000）和 Next，前端无需配置数据库路径。然后设置 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000`、`WENLU_E2E_DB` 为同一路径，运行 `npx playwright test wenlu/tests/two-account-flow.spec.ts --workers=1`。测试只允许 localhost 和 `/tmp/` 数据库路径；端口可能需根据环境配置和重新构建。运行后关闭服务，删除临时库。测试不能对外提供真实模型或支付能力。
+需要事先安装依赖和 Chromium。仅对 `/tmp/` 下的全新隔离数据库运行，禁止使用真实数据库。先用 `WENLU_DB_PATH=/tmp/测试库.sqlite .venv/bin/python -m wenlu.backend.python.init_db` 初始化，再运行 `.venv/bin/python wenlu/tests/mock_model.py`（端口 8010）。启动测试专用的 `python -m wenlu.tests.mock_backend`（端口 8000），设置隔离 `WENLU_DB_PATH`、`WENLU_PREVIEW_BEARER=1`、`WENLU_ADMIN_EMAILS=owner@e2e.test`，以及测试专用 `WENLU_MESSAGE_KEY` 和 `WENLU_CONFIG_KEY`；该 mock backend 只用于测试，会将固定供应商端点指向本地模拟服务，不用于部署。另启 Next 服务，设置 `PLAYWRIGHT_BASE_URL` 和同一隔离路径的 `WENLU_E2E_DB`，运行 `npx playwright test two-account-flow.spec.ts --workers=1`。测试会在隔离后台写入模拟模型配置；不要复用已污染的测试数据库。完成后停止测试服务并删除临时数据库。此测试不证明真实模型或支付可用。
 
 
 ## 后续补充：公开问题分享与核心接口迁移
