@@ -1,0 +1,26 @@
+-- SQLite baseline for migration testing; PostgreSQL migration is not yet implemented.
+CREATE TABLE IF NOT EXISTS wl_users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE COLLATE NOCASE,password_hash TEXT NOT NULL,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES wl_users(id),expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_user_controls(user_id TEXT PRIMARY KEY REFERENCES wl_users(id),disabled INTEGER NOT NULL CHECK(disabled IN (0,1)),updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_invites(code_hash TEXT PRIMARY KEY,remaining INTEGER NOT NULL,expires_at INTEGER NOT NULL,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_profiles(user_id TEXT PRIMARY KEY REFERENCES wl_users(id),name TEXT NOT NULL,city TEXT NOT NULL,industry TEXT NOT NULL,experience TEXT NOT NULL,topics TEXT NOT NULL,contact TEXT NOT NULL,available INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_questions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES wl_users(id),title TEXT NOT NULL,summary TEXT NOT NULL,goal TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_matches(id TEXT PRIMARY KEY,question_id TEXT NOT NULL REFERENCES wl_questions(id),owner_id TEXT NOT NULL REFERENCES wl_users(id),candidate_id TEXT NOT NULL REFERENCES wl_users(id),reason TEXT NOT NULL,status TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(question_id,candidate_id));
+CREATE TABLE IF NOT EXISTS wl_reports(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES wl_users(id),kind TEXT NOT NULL,content TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_audit(id INTEGER PRIMARY KEY,actor_id TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_onboarding(user_id TEXT PRIMARY KEY REFERENCES wl_users(id),name TEXT NOT NULL,city TEXT NOT NULL,identity TEXT NOT NULL,stage TEXT NOT NULL,industry TEXT NOT NULL,topics TEXT NOT NULL,updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_question_permissions(question_id TEXT PRIMARY KEY REFERENCES wl_questions(id),feed_allowed INTEGER NOT NULL CHECK(feed_allowed IN (0,1)));
+CREATE TABLE IF NOT EXISTS wl_recommendations(id TEXT PRIMARY KEY,question_id TEXT NOT NULL REFERENCES wl_questions(id),recipient_id TEXT NOT NULL REFERENCES wl_users(id),reason TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(question_id,recipient_id));
+CREATE TABLE IF NOT EXISTS wl_answers(id TEXT PRIMARY KEY,recommendation_id TEXT NOT NULL UNIQUE REFERENCES wl_recommendations(id),author_id TEXT NOT NULL REFERENCES wl_users(id),body TEXT NOT NULL,created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_invite_owners(code_hash TEXT PRIMARY KEY REFERENCES wl_invites(code_hash),owner_id TEXT NOT NULL REFERENCES wl_users(id),created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_personal_invite_issuance(code_hash TEXT PRIMARY KEY REFERENCES wl_invites(code_hash),owner_id TEXT NOT NULL REFERENCES wl_users(id),created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_invite_attribution(user_id TEXT PRIMARY KEY REFERENCES wl_users(id),invite_hash TEXT NOT NULL REFERENCES wl_invites(code_hash),inviter_id TEXT REFERENCES wl_users(id),created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_question_views(question_id TEXT NOT NULL REFERENCES wl_questions(id),viewer_id TEXT NOT NULL REFERENCES wl_users(id),created_at INTEGER NOT NULL,PRIMARY KEY(question_id,viewer_id));
+CREATE TABLE IF NOT EXISTS wl_notifications(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES wl_users(id),kind TEXT NOT NULL,reference_id TEXT NOT NULL,created_at INTEGER NOT NULL,read_at INTEGER);
+CREATE INDEX IF NOT EXISTS wl_notifications_user ON wl_notifications(user_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS wl_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_answer_checks(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES wl_users(id),recommendation_id TEXT NOT NULL REFERENCES wl_recommendations(id),body_hash TEXT NOT NULL,feedback TEXT NOT NULL,expires_at INTEGER NOT NULL,used_at INTEGER);
+CREATE TABLE IF NOT EXISTS wl_points(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES wl_users(id),answer_id TEXT NOT NULL UNIQUE REFERENCES wl_answers(id),amount INTEGER NOT NULL CHECK(amount>0),created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_answer_feedback(answer_id TEXT PRIMARY KEY REFERENCES wl_answers(id),owner_id TEXT NOT NULL REFERENCES wl_users(id),verdict TEXT NOT NULL CHECK(verdict IN ('helpful','continue','not_fit','not_completed')),updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS wl_connection_outcomes(match_id TEXT NOT NULL REFERENCES wl_matches(id),user_id TEXT NOT NULL REFERENCES wl_users(id),outcome TEXT NOT NULL CHECK(outcome IN ('completed','not_completed')),updated_at INTEGER NOT NULL,PRIMARY KEY(match_id,user_id));
+CREATE TABLE IF NOT EXISTS wl_attempts(key TEXT PRIMARY KEY,count INTEGER NOT NULL,reset_at INTEGER NOT NULL);

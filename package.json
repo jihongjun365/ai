@@ -12,10 +12,16 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm test",
     "test:e2e": "playwright test",
-    "db:backup": "node scripts/backup-database.mjs"
+    "db:backup": "node scripts/backup-database.mjs",
+    "mobile:sync": "cap sync",
+    "mobile:android": "cap open android",
+    "mobile:ios": "cap open ios"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^2.0.96",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
     "ai": "^6.0.340",
     "better-sqlite3": "^12.11.1",
     "class-variance-authority": "^0.7.1",
@@ -29,6 +35,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@playwright/test": "^1.65.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",

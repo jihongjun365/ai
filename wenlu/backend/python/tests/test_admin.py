@@ -45,6 +45,7 @@ def test_admin_security_model_storage_and_controls(tmp_path,monkeypatch):
         assert client.post('/api/wenlu/intro/admin/model',headers=headers(atok),json=model).status_code==503
         monkeypatch.setenv('WENLU_CONFIG_KEY',base64.b64encode(b'k'*32).decode())
         assert client.post('/api/wenlu/intro/admin/model',headers=headers(atok),json={**model,'provider':'evil'}).status_code==400
+        assert client.post('/api/wenlu/intro/admin/model',headers=headers(atok),json={**model,'apiKey':''}).status_code==400
         assert client.post('/api/wenlu/intro/admin/model',headers=headers(atok),json=model).status_code==200
         info=client.get('/api/wenlu/intro/admin/model',headers=headers(atok))
         assert info.json()['model']=='example-model' and 'secret-test-key' not in info.text
@@ -79,6 +80,12 @@ def test_admin_security_model_storage_and_controls(tmp_path,monkeypatch):
         with sqlite3.connect(path) as connection:
             draft=str(uuid.uuid4());connection.execute('INSERT INTO wl_questions VALUES(?,?,?,?,?,?,?,?)',(draft,user,'秘密草稿','内容','目标','draft',now,now))
         assert '秘密草稿' not in client.get(user_questions,headers=headers(atok)).text
+        assert client.post('/api/wenlu/intro/admin/model',headers=headers(atok),json={'provider':'deepseek','model':'next-model','apiKey':''}).status_code==200
+        with module.db() as db:
+            config=module.configured_model(db)
+            assert config['key']=='secret-test-key' and config['model']=='next-model'
+        assert client.post('/api/wenlu/intro/admin/model',headers=headers(atok),json={'provider':'qwen','model':'qwen-plus','apiKey':''}).status_code==400
+        assert client.get('/api/wenlu/intro/admin/model',headers=headers(atok)).json()['model']=='next-model'
         assert client.post('/api/wenlu/intro/admin/questions/pause',headers=headers(utok),json={'id':question}).status_code==403
         assert client.post('/api/wenlu/intro/admin/questions/pause',headers=headers(atok),json={'id':question}).status_code==200
         with sqlite3.connect(path) as db:

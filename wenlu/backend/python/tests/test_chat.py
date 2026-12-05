@@ -73,7 +73,7 @@ def test_ai_validates_consent_authorization_and_model(tmp_path, monkeypatch):
     connection.execute('INSERT INTO wl_sessions VALUES(?,?,?)', (hashlib.sha256(token.encode()).hexdigest(), 'user', int(time.time()*1000)+60000))
     connection.commit(); connection.close()
     monkeypatch.setattr(module, 'DB_PATH', str(path)); monkeypatch.setattr(module, 'PREVIEW', True)
-    monkeypatch.setenv('AGENT_MODEL','test-model'); monkeypatch.setenv('AGENT_BASE_URL','https://model.example/v1'); monkeypatch.setenv('AGENT_API_KEY','test-key')
+    monkeypatch.setattr(module,'configured_model',lambda connection:{'base':'https://model.example/v1','key':'test-key','model':'test-model'})
     class Response:
         def raise_for_status(self): pass
         def json(self): return {'choices':[{'message':{'content':'建议继续明确目标客户。'}}]}

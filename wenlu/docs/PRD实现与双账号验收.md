@@ -24,7 +24,7 @@
 
 ## 复现隔离双账号测试
 
-需要事先安装依赖和 Chromium。使用专用临时空数据库，禁止对真实数据库运行。运行模型模拟服务：`.venv/bin/python wenlu/tests/mock_model.py`。设置两个服务一致的 `WENLU_DB_PATH` 为 `/tmp/` 下的全新文件，`WENLU_PREVIEW_BEARER=1`，`WENLU_ADMIN_EMAILS=owner@e2e.test`，`AGENT_BASE_URL=http://127.0.0.1:8010/v1`，`AGENT_API_KEY=mock`，`AGENT_MODEL=mock-model`；FastAPI 另配置测试用 32 字节 Base64 `WENLU_MESSAGE_KEY`。先启动 Next 并访问一次 `/api/wenlu/state` 初始化库，再启动 FastAPI（默认本机 8000），二者均使用隔离库。然后设置 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000`、`WENLU_E2E_DB` 为同一路径，运行 `npx playwright test wenlu/tests/two-account-flow.spec.ts --workers=1`。测试只允许 localhost 和 `/tmp/` 数据库路径；端口可能需根据环境配置和重新构建。运行后关闭服务，删除临时库。测试不能对外提供真实模型或支付能力。
+需要事先安装依赖和 Chromium。使用专用临时空数据库，禁止对真实数据库运行。运行模型模拟服务：`.venv/bin/python wenlu/tests/mock_model.py`。设置后端 `WENLU_DB_PATH` 为 `/tmp/` 下的全新文件，`WENLU_PREVIEW_BEARER=1`，`WENLU_ADMIN_EMAILS=owner@e2e.test`，`AGENT_BASE_URL=http://127.0.0.1:8010/v1`，`AGENT_API_KEY=mock`，`AGENT_MODEL=mock-model`；FastAPI 另配置测试用 32 字节 Base64 `WENLU_MESSAGE_KEY`。先使用 `WENLU_DB_PATH=/tmp/你的隔离数据库.sqlite .venv/bin/python -m wenlu.backend.python.init_db` 初始化旧 SQLite 基础表，再启动 FastAPI（默认本机 8000）和 Next，前端无需配置数据库路径。然后设置 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000`、`WENLU_E2E_DB` 为同一路径，运行 `npx playwright test wenlu/tests/two-account-flow.spec.ts --workers=1`。测试只允许 localhost 和 `/tmp/` 数据库路径；端口可能需根据环境配置和重新构建。运行后关闭服务，删除临时库。测试不能对外提供真实模型或支付能力。
 
 
 ## 后续补充：公开问题分享与核心接口迁移
@@ -32,3 +32,11 @@
 已增加独立授权的问题分享卡及七天链接，链接带最多五次的邀请，游客可先看问题，注册/登录和完善资料后主动加入问题列表；暂停问题后公开链接失效。双账号流程外加独立访客在隔离数据库中完成链接访问、注册、完善资料、加入及模拟模型检查后回答；下载卡片的画布用二维码解码器验证内容与链接一致。尚未在微信客户端真机测试。
 
 资料、问卷、问题草稿、发布与暂停及回答发送已迁到 FastAPI 并通过授权和隔离测试；状态读取、运营人工推荐等仍由 TypeScript 处理，共用 SQLite，尚非完全分离或 PostgreSQL。
+
+### 推荐规则模拟与关注群聊
+
+隔离测试以模拟模型返回「客户增长、产品与创新」，由提问者确认。已同意推荐且愿意交流的候选甲重合 2 项、乙重合 1 项；未同意的丙及无重合的丁排除。运营手动发送给甲后产生站内通知，甲不再重复出现在候选中。测试代码 `wenlu/backend/python/tests/test_recommendation_scenario.py`；模型返回为模拟值，不证明真实模型或候选人的资质、效果。
+
+推荐候选当前按重合标签数量降序、用户 ID 打平；先按用户 ID 取最多 1000 人再排序，返回前 20。每批 1–3 人的产品方向尚未由系统强制实现；后台手动推荐入口也可绕开该标签与推荐偏好筛选，须单独加约束并复验。当前标签不评估真实性、案例质量、专业资质和可交付能力。
+
+关注及群聊在联系人页面：仅允许已同意交流的联系人，关注私人可撤销；创建者最多邀请 9 人，每人须接受才可读写，退出后无法继续访问，加入前消息不可见。三方及无关人员的服务端权限、重复发送和数据库密文测试，以及双账号浏览器群聊测试通过。当前仅轮询最近 100 条、不支持群创建后追加邀请、已读或可靠推送，非端到端加密，尚未生产验收。

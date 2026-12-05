@@ -25,6 +25,7 @@ test('two accounts: AI topic, consent, recommendation, answer and two-way messag
   try {
     const [pa,pb]=await Promise.all(contexts.map(c=>c.newPage()));
     const nav=async (page:Page,label:string)=>{await page.getByRole('button',{name:'打开菜单'}).click();await page.getByRole('dialog',{name:'主菜单'}).getByRole('button',{name:label,exact:true}).click();};
+    await post('intro/admin/model',{provider:'deepseek',model:'mock-model',apiKey:'mock-key'},a.previewToken);
     await pa.goto(`${baseURL}/wenlu`); await pb.goto(`${baseURL}/wenlu`);
     for (const [page,email,password] of [[pa,'owner@e2e.test','test-only-Password1'],[pb,`peer-${stamp}@e2e.test`,'test-only-Password2']] as const) {
       await page.getByPlaceholder('name@example.com').fill(email); await page.getByPlaceholder('至少 8 位').fill(password);
@@ -101,7 +102,19 @@ test('two accounts: AI topic, consent, recommendation, answer and two-way messag
     await pb.reload(); await nav(pb,'联系人');await pb.getByRole('button',{name:'打开私信'}).click();await expect(pb.getByText('你好，感谢交流')).toBeVisible();
     const encrypted=db.prepare("SELECT body,body_encrypted FROM wl_direct_messages WHERE client_id!='initial-request' AND match_id IN (SELECT id FROM wl_intro_requests WHERE requester_id=?)").all(b.user.id) as {body:string;body_encrypted:number}[];
     expect(encrypted.length).toBe(2);expect(encrypted.every(x=>x.body_encrypted===1&&!x.body.includes('你好'))).toBe(true);
-    await ca.getByRole('button',{name:'关闭'}).click();await nav(pa,'问题首页');
+    await ca.getByRole('button',{name:'关闭'}).click(); await pb.getByRole('dialog',{name:'交流消息'}).getByRole('button',{name:'关闭'}).click();
+    await pa.reload();await nav(pa,'联系人');
+    const socialA=pa.locator('section').filter({has:pa.getByRole('heading',{name:'关注与私密群聊'})});
+    const peerContact=socialA.locator('.wl-intro-item').filter({hasText:`回应者${stamp}`});
+    await peerContact.getByRole('button',{name:'关注',exact:true}).click();await expect(peerContact.getByRole('button',{name:'取消关注'})).toBeVisible();
+    await peerContact.getByLabel('邀请入群').check();await socialA.getByLabel('群名称').fill('测试私密群');await socialA.getByRole('button',{name:'创建私密群聊'}).click();
+    await pb.reload();await nav(pb,'联系人');
+    const socialB=pb.locator('section').filter({has:pb.getByRole('heading',{name:'关注与私密群聊'})});
+    const groupB=socialB.locator('.wl-intro-item').filter({hasText:'测试私密群'});await expect(groupB.getByRole('button',{name:'同意加入'})).toBeVisible();await groupB.getByRole('button',{name:'同意加入'}).click();
+    await socialA.locator('.wl-intro-item').filter({hasText:'测试私密群'}).getByRole('button',{name:'打开群聊'}).click();await groupB.getByRole('button',{name:'打开群聊'}).click();
+    const ga=pa.getByRole('dialog',{name:'私密群聊'});const gb=pb.getByRole('dialog',{name:'私密群聊'});
+    await ga.getByLabel('群消息内容').fill('群内交流测试');await ga.getByRole('button',{name:'发送'}).click();await expect(gb.getByText('群内交流测试')).toBeVisible({timeout:10000});
+    await ga.getByRole('button',{name:'关闭'}).click();await gb.getByRole('button',{name:'关闭'}).click();await nav(pa,'问题首页');
     await pa.getByRole('button',{name:'我发布的',exact:true}).click();const ownHome=pa.locator('.wl-own-home');await expect(ownHome).toBeVisible();await expect(ownHome.getByText('第一批企业客户')).toHaveCount(0);
     const ownCard=ownHome.locator('.wl-stream-card').filter({hasText:'第二个待解话题'});await expect(ownCard.getByText('第二个待解话题')).toBeVisible();await ownCard.getByRole('button',{name:/查看我的问题/}).click();await expect(pa.getByRole('dialog',{name:'我的问题详情'})).toContainText('第二个待解话题');await pa.getByRole('dialog',{name:'我的问题详情'}).getByRole('button',{name:'关闭'}).click();await ownCard.getByRole('button',{name:'分享',exact:true}).click();await expect(pa.getByRole('dialog',{name:'分享问题'})).toBeVisible();await pa.getByRole('dialog',{name:'分享问题'}).getByRole('button',{name:'关闭'}).click();
     const more=ownHome.getByRole('button',{name:/更多操作: 第二个待解话题/}).first();await more.click();await expect(pa.getByRole('dialog',{name:'查看问题'})).toHaveCount(0);
@@ -144,8 +157,9 @@ test('two accounts: AI topic, consent, recommendation, answer and two-way messag
     await expect(adminPage.getByRole('heading',{name:'问路 · Python 管理端'})).toBeVisible();await expect(adminPage.getByRole('heading',{name:'支付与财务'})).toBeVisible();await expect(adminPage.getByText('这些业务尚未接入',{exact:false})).toBeVisible();await expect(adminPage.getByRole('heading',{name:'运营推荐与反馈'})).toBeVisible();await expect(adminPage.getByRole('heading',{name:'大模型配置'})).toBeVisible();await expect(adminPage.getByRole('heading',{name:'用户管理'})).toBeVisible();await expect(adminPage.getByRole('heading',{name:'问题管理'})).toBeVisible();await expect(adminPage.locator('#growth')).toContainText('注册账号');
     const userRow=adminPage.locator('#userList .row').filter({hasText:'owner@e2e.test'});await userRow.getByRole('button',{name:'查看该用户的问题'}).click();await expect(adminPage.locator('#userQuestionsTitle')).toContainText('owner@e2e.test');await expect(adminPage.locator('#userQuestionsList')).toContainText('第二个待解话题');await adminPage.locator('#userQuestionsClose').click();
     await adminPage.locator('#provider').selectOption('deepseek');await adminPage.locator('#modelName').fill('test-model');await adminPage.locator('#modelKey').fill('mock-admin-secret');await adminPage.getByRole('button',{name:'保存配置'}).click();
-    await expect(adminPage.locator('#status')).toContainText('配置已保存');await expect(adminPage.locator('#modelKey')).toHaveValue('');
+    await expect(adminPage.locator('#modelNotice')).toContainText('保存成功');await expect(adminPage.locator('#modelKey')).toHaveValue('');
     const saved=db.prepare('SELECT secret FROM wl_ai_config WHERE id=1').get() as {secret:string};expect(saved.secret).not.toContain('mock-admin-secret');
+    await adminPage.reload();await expect(adminPage.locator('#modelState')).toContainText('deepseek / test-model');await expect(adminPage.locator('#modelKey')).toHaveValue('');await adminPage.locator('#modelName').fill('changed-model');await adminPage.getByRole('button',{name:'保存配置'}).click();await expect(adminPage.locator('#modelNotice')).toContainText('保存成功');await adminPage.reload();await expect(adminPage.locator('#modelState')).toContainText('deepseek / changed-model');
     await adminPage.close();
 
   } finally { await Promise.all(contexts.map(c=>c.close()));db.close(); }

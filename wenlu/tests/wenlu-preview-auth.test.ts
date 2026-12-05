@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { openWenlu, WenluService } from '../backend/service';
-import { GET, POST } from '../../src/app/api/wenlu/[...path]/route';
+import { GET, POST } from '../backend/routes';
 
 const dir = mkdtempSync(join(tmpdir(), 'wenlu-auth-'));
 const originalDb = process.env.WENLU_DB_PATH;
@@ -34,11 +34,11 @@ it('authenticates preview requests without cookies or the Authorization header a
   const { previewToken } = await login.json();
   expect(previewToken).toMatch(/^[a-f0-9]{64}$/);
   const headers = { 'x-wenlu-session': previewToken };
-  expect((await GET(new NextRequest(url + 'state', { headers }), context('state'))).status).toBe(200);
+  expect((await GET(new NextRequest(url + 'legacy-auth-probe', { headers }), context('legacy-auth-probe'))).status).toBe(404);
   process.env.WENLU_PREVIEW_BEARER = '0';
-  expect((await GET(new NextRequest(url + 'state', { headers }), context('state'))).status).toBe(401);
+  expect((await GET(new NextRequest(url + 'legacy-auth-probe', { headers }), context('legacy-auth-probe'))).status).toBe(401);
   process.env.WENLU_PREVIEW_BEARER = '1';
   const logout = await POST(new NextRequest(url + 'logout', { method: 'POST', headers: { ...headers, host: 'preview.example', origin: 'https://preview.example', 'content-type': 'application/json' }, body: '{}' }), context('logout'));
   expect(logout.status).toBe(200);
-  expect((await GET(new NextRequest(url + 'state', { headers }), context('state'))).status).toBe(401);
+  expect((await GET(new NextRequest(url + 'legacy-auth-probe', { headers }), context('legacy-auth-probe'))).status).toBe(401);
 });

@@ -32,7 +32,7 @@ def test_recommendation_consent_analysis_and_revalidation(tmp_path,monkeypatch):
         for uid,name in [(member,'测试成员'),(other,'未授权成员')]:
             db.execute('INSERT INTO wl_profiles VALUES(?,1)',(uid,));db.execute('INSERT INTO wl_onboarding VALUES(?,?,?,?,?)',(uid,name,'北京','企业服务',json.dumps(['客户增长'],ensure_ascii=False)))
     monkeypatch.setattr(module,'DB_PATH',str(path));monkeypatch.setattr(module,'PREVIEW',True)
-    monkeypatch.setenv('WENLU_ADMIN_EMAILS','admin@example.test');monkeypatch.setenv('AGENT_MODEL','test-model');monkeypatch.setenv('AGENT_BASE_URL','https://model.example/v1');monkeypatch.setenv('AGENT_API_KEY','fake-key')
+    monkeypatch.setenv('WENLU_ADMIN_EMAILS','admin@example.test');monkeypatch.setattr(module,'configured_model',lambda connection:{'base':'https://model.example/v1','key':'fake-key','model':'test-model'})
     class Response:
         def raise_for_status(self): pass
         def json(self):return {'choices':[{'message':{'content':'{"topics":["客户增长"],"note":"确认目标客户"}'}}]}
