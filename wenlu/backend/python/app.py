@@ -226,6 +226,32 @@ def history(match_id: str, request: Request):
         return JSONResponse([decode_message(row) for row in rows], headers={'Cache-Control': 'no-store'})
 
 
+@app.get('/api/wenlu/chat/{match_id}/sync')
+def sync_history(match_id: str, request: Request, after: str | None = None):
+    # A message ID is an opaque cursor scoped to this conversation. SQLite rowid
+    # is only an internal insertion-order cursor; it is never accepted from clients.
+    with db() as connection:
+        user = authenticate(connection, session_token(request.headers, request.cookies))
+        if not user:
+            raise HTTPException(401, '请先登录 / Please sign in')
+        if not permitted(connection, match_id, user['id']):
+            raise HTTPException(404, '连接不可用 / Connection unavailable')
+        table = message_table(connection, match_id)
+        cursor = 0
+        if after is not None:
+            if not re.fullmatch(r'[a-f0-9-]{36}', after):
+                raise HTTPException(400, '同步游标无效 / Invalid sync cursor')
+            previous = connection.execute(f'SELECT rowid FROM {table} WHERE id=? AND match_id=?', (after, match_id)).fetchone()
+            if not previous:
+                raise HTTPException(400, '同步游标无效 / Invalid sync cursor')
+            cursor = previous[0]
+        rows = connection.execute(f'SELECT id,match_id,sender_id,client_id,body,body_encrypted,created_at FROM {table} WHERE match_id=? AND rowid>? ORDER BY rowid LIMIT 101', (match_id,cursor)).fetchall()
+        page = rows[:100]
+        return JSONResponse({'messages':[decode_message(row) for row in page],
+            'nextCursor':page[-1]['id'] if page else after, 'hasMore':len(rows)>100},
+            headers={'Cache-Control':'no-store'})
+
+
 @app.websocket('/api/wenlu/chat/{match_id}/socket')
 async def chat(socket: WebSocket, match_id: str):
     if not same_origin(socket.headers):
