@@ -1,0 +1,30 @@
+# FastAPI backend only; the separate Next.js frontend accesses it over HTTP.
+services:
+  wenlu-backend:
+    build:
+      context: .
+      dockerfile: wenlu/backend/python/Dockerfile
+    restart: unless-stopped
+    environment:
+      WENLU_DB_PATH: /data/wenlu.sqlite
+      WENLU_SQLITE_AUTO_INIT: ${WENLU_SQLITE_AUTO_INIT:-0}
+      WENLU_ADMIN_EMAILS: ${WENLU_ADMIN_EMAILS:?Set WENLU_ADMIN_EMAILS}
+      WENLU_MESSAGE_KEY: ${WENLU_MESSAGE_KEY:?Set WENLU_MESSAGE_KEY}
+      WENLU_CONFIG_KEY: ${WENLU_CONFIG_KEY:?Set WENLU_CONFIG_KEY}
+      WENLU_OPEN_REGISTRATION: ${WENLU_OPEN_REGISTRATION:-1}
+    volumes:
+      - type: bind
+        source: ${WENLU_DATA_DIR:-./data}
+        target: /data
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/wenlu/intro/admin', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

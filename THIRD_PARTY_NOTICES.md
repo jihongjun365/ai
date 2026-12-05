@@ -1,6 +1,6 @@
-# Third-party notices for the Agent Lab
+# Third-party notices
 
-This feature uses the following packages from https://github.com/vercel/ai:
+The retained legacy Wenlu test implementation uses the following packages from https://github.com/vercel/ai:
 
 | Package | Installed version for this delivery | License | Purpose |
 |---|---|---|---|

@@ -42,3 +42,8 @@ next-env.d.ts
 *.sqlite-shm
 
 /backups/
+
+# Python virtual environments
+.venv/
+__pycache__/
+.pytest_cache/
