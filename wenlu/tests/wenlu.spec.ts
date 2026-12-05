@@ -117,7 +117,7 @@ test('desktop uses a light mobile-first shell and no bottom navigation', async (
   await page.goto('/wenlu?demo=1');
   await expect(page.getByRole('button', { name: '打开菜单' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: '主导航' })).toHaveCount(0);
-  await expect(page.locator('.wl-main')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.wl-main')).toHaveCSS('background-color', 'rgb(244, 246, 249)');
   await page.getByRole('button', { name: '打开菜单' }).click();
   await page.getByRole('dialog', { name: '主菜单' }).getByRole('button', { name: '联系人', exact: true }).click();
   await expect(page.getByRole('heading', { name: '我的连接' })).toBeVisible();
@@ -130,4 +130,15 @@ test('an example question has an accessible asker avatar and demo profile', asyn
   await expect(card.getByText('示例提问者')).toBeVisible();
   await expect(card.getByText('这是演示资料，没有真实用户或私信。')).toBeVisible();
   await card.getByRole('button', { name: '关闭' }).click();
+});
+
+
+test('community home offers topic discovery and a question entry', async ({ page }) => {
+  await page.goto('/wenlu?demo=1');
+  await expect(page.getByRole('heading',{name:'问题有解，经验有人分享'})).toBeVisible();
+  await page.getByLabel('探索话题').getByRole('button',{name:'团队管理'}).click();
+  await expect(page.locator('.wl-stream-card')).toHaveCount(1);
+  await expect(page.getByText('团队从 10 人到 30 人', {exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'发起一个问题'}).click();
+  await expect(page.getByRole('heading',{name:'今天想解决什么？'})).toBeVisible();
 });
