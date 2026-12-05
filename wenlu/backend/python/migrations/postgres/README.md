@@ -1,0 +1,7 @@
+# PostgreSQL migration status
+
+`001_message_queue_foundation.sql` was applied to the isolated Supabase test project. This creates only a restricted queue table, **not** the Wenlu schema and not a working message queue. The existing FastAPI application and preview data remain on SQLite. No production cutover or user-data copy has happened.
+
+A connector SQL transaction using synthetic values checked the dedupe constraint, a single SKIP LOCKED claim, rejection of a stale lease token, and completion by the matching lease token; it was rolled back. Schema privileges for `anon` and `authenticated` were checked. These are not concurrent worker, failure recovery, or end-to-end tests. The table does not automatically encrypt its payload: a future producer must encrypt before insertion and a consumer must enforce authorization and lease expiry. The constraint does not prohibit partially populated lease columns in non-leased states; tighten it before integrating workers.
+
+A safe migration still requires PostgreSQL-compatible schema and queries (including SQLite `rowid`, collations, transactions and `INSERT OR IGNORE`), a least-privilege backend database role, server-side connection configuration, an encrypted/verified data transfer with encryption-key continuity, worker implementation and concurrency/restart tests, and a planned cutover and rollback. The Supabase connector provides management SQL access; it does not supply a runtime PostgreSQL connection to the FastAPI process. Do not expose database credentials to the browser or commit them.
