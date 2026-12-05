@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { LanguageProvider } from "@/context/LanguageContext";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   title: "VerifyKit - AI 产品验证 + 网红广告匹配平台",
@@ -19,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh">
-      <body className={`${inter.variable} font-sans antialiased bg-gray-50`}>
+      <body className={`font-sans antialiased bg-gray-50`}>
         <LanguageProvider>
           <AuthProvider>
             {children}
