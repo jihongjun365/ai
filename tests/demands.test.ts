@@ -1,11 +1,13 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { openDatabase } from '@/lib/platform/database';
 import { PlatformService, PlatformError } from '@/lib/platform/service';
 import { DemandService, type DemandDeps } from '@/lib/demands/service';
 import { DEMAND_DIMENSIONS, scoreDemand, verdictOf } from '@/lib/scoring/demand';
-import { collectDemands, normalizeItem, type ReachRunner } from '@/lib/demands/collector';
+import { collectDemands, normalizeItem, reachWebSearch, type ReachRunner } from '@/lib/demands/collector';
 import type { DemandReport, ResearchAngles } from '@/lib/demands/types';
-import type { ResearchModel } from '@/lib/research/researcher';
+import { SDKResearchModel, type ResearchModel } from '@/lib/research/researcher';
 
 let p: PlatformService;
 let seller: string;
@@ -255,6 +257,134 @@ describe('demand lab workflow (collect → score → research)', () => {
     await statusAsync(() => s.create(seller, { topic: '超出配额', mode: 'demo' }), 429);
     const runs = s.db.prepare('SELECT count(*) n FROM demand_runs WHERE owner_id=?').get(seller) as { n: number };
     expect(runs.n).toBe(10);
+  });
+});
+
+describe('cancellation flows', () => {
+  it('cancels a research task, allows restart, and cancels the whole run', async () => {
+    const s = new DemandService(p.db, fakeDeps());
+    const created = await s.create(seller, { topic: '工具', mode: 'demo' });
+    const scored = s.score(seller, created.run.id);
+    let research = s.researchInit(seller, created.run.id, { item_id: scored.items[0].id });
+    research = await s.researchAdvance(seller, created.run.id, { report_id: research.report.id }); // plan 完成
+
+    const cancelled = s.cancelResearch(seller, created.run.id, { report_id: research.report.id });
+    expect(cancelled.report.status).toBe('failed');
+    expect(cancelled.report.error).toContain('已取消');
+    await statusAsync(() => s.researchAdvance(seller, created.run.id, { report_id: research.report.id }), 409);
+
+    // 重新开始：同一行被重置为 ready。
+    const restarted = s.researchInit(seller, created.run.id, { item_id: scored.items[0].id });
+    expect(restarted.report.id).toBe(research.report.id);
+    expect(restarted.report.status).toBe('ready');
+    expect(restarted.report.error).toBe('');
+
+    // 取消整个采集任务后，研究不能再开始或推进。
+    const afterCancel = s.cancel(seller, created.run.id);
+    expect(afterCancel.run.status).toBe('cancelled');
+    status(() => s.researchInit(seller, created.run.id, { item_id: scored.items[0].id }), 409);
+    await statusAsync(() => s.researchAdvance(seller, created.run.id, { report_id: research.report.id }), 409);
+    // 已取消的任务重复取消是幂等的。
+    expect(s.cancel(seller, created.run.id).run.status).toBe('cancelled');
+  });
+});
+
+describe('search fallback chain', () => {
+  it('falls back from web search to github search and reports when both fail', async () => {
+    const fallbackRunner: ReachRunner = async (args) =>
+      args[0] === 'web'
+        ? { ok: false, error: { code: 'UPSTREAM_BROKEN', message: 'blocked' } }
+        : { ok: true, items: [{ title: 'gh result', url: 'https://github.com/x/y', text: 'desc' }] };
+    const hits = await reachWebSearch('跨境电商工具', fallbackRunner);
+    expect(hits).toHaveLength(1);
+    expect(hits[0].url).toContain('github.com');
+
+    const failing: ReachRunner = async () => ({ ok: false, error: { code: 'DOWN', message: 'all channels down' } });
+    await expect(reachWebSearch('q', failing)).rejects.toThrow('检索不可用');
+
+    // 完整查询无结果时，用宽泛的 fallbackQuery 再试一次 github。
+    const narrow: ReachRunner = async (args) => {
+      const query = args.join(' ');
+      if (args[0] === 'web') return { ok: false, error: { code: 'UPSTREAM_BROKEN', message: 'blocked' } };
+      return query.includes('付费信号') ? { ok: true, items: [] } : { ok: true, items: [{ title: 'topic repo', url: 'https://github.com/t/repo', text: 'd' }] };
+    };
+    const recovered = await reachWebSearch('工具 付费信号', narrow, '工具');
+    expect(recovered[0].title).toBe('topic repo');
+  });
+});
+
+describe('live model chain (OpenAI-compatible endpoint)', () => {
+  let server: ReturnType<typeof createServer>;
+  let baseUrl: string;
+  let mockRequests = 0;
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        mockRequests++;
+        const parsed = JSON.parse(body || '{}') as { messages?: Array<{ content?: string }> };
+        const prompt = (parsed.messages || []).map((m) => m.content || '').join('\n');
+        let obj: unknown;
+        if (prompt.includes('生成 1–4 个研究角度')) {
+          obj = { angles: [{ title: '付费信号', question: '谁在付钱？' }, { title: '竞争格局', question: '已有哪些方案？' }] };
+        } else if (prompt.includes('只负责角度')) {
+          obj = { summary: '真实模型链路的研究笔记（mock 端点输出）。', key_points: ['要点一', '要点二'] };
+        } else {
+          const ids = [...new Set([...prompt.matchAll(/\[(e\d+)\]/g)].map((m) => m[1]))];
+          obj = {
+            headline: '连通性验证：真实模型链路输出',
+            summary: '由本地 OpenAI 兼容端点返回的综合报告，用于验证 planner → workers → synthesizer 全链路与引用校验。',
+            claims: ids.length ? [{ statement: '检索到的首条证据存在。', source_ids: [ids[0]] }] : [],
+            plan: { mvp: '单场景 MVP', milestones: ['第 1 周验证'], monetization: ['订阅'], risks: ['样本不足'] },
+            gaps: ['证据较少，需扩大检索'],
+          };
+        }
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({
+          id: 'chatcmpl-mock', object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: 'mock-model',
+          choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(obj) }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+        }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  });
+  afterAll(() => server.close());
+
+  beforeEach(() => {
+    vi.stubEnv('AGENT_API_KEY', 'test-key');
+    vi.stubEnv('AGENT_BASE_URL', baseUrl);
+    vi.stubEnv('AGENT_MODEL', 'mock-model');
+    mockRequests = 0;
+  });
+
+  it('completes plan → workers → synthesize through the SDK with budgets and citation checks', async () => {
+    const deps = fakeDeps({
+      liveModel: new SDKResearchModel(),
+      searchWeb: async (query) => [{ title: `检索：${query}`, url: 'https://example.com/live-search', excerpt: '真实检索摘要'.repeat(30) }],
+    });
+    const s = new DemandService(p.db, deps);
+    const created = await s.create(seller, { topic: '工具', mode: 'demo' });
+    let research = s.researchInit(seller, created.run.id, { item_id: created.items[0].id, mode: 'live' });
+    research = await advanceAll(s, created.run.id, research.report.id);
+
+    expect(research.report.status).toBe('completed');
+    expect(research.report.model_calls).toBe(4); // plan 1 + 2 workers + synthesize 1
+    expect(research.report.search_calls).toBe(2);
+    expect(mockRequests).toBe(4);
+    expect(research.evidence.every((e) => e.kind === 'reach')).toBe(true);
+
+    const report = research.phases.synthesize?.output as DemandReport;
+    expect(report.headline).toContain('连通性验证');
+    expect(report.claims[0]?.source_ids[0]).toMatch(/^e\d+$/);
+    expect(research.evidence.some((e) => e.id === report.claims[0]?.source_ids[0])).toBe(true);
+    expect(report.plan.mvp.length).toBeGreaterThan(0);
+    // 研究员笔记已保存在 research 阶段输出中。
+    const notes = (research.phases.research?.output as { notes: unknown[] }).notes;
+    expect(notes).toHaveLength(2);
   });
 });
 

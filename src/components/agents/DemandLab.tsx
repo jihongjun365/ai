@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import {
   CHANNEL_LABELS,
   DEMAND_CHANNELS,
-  type DemandChannel,
   type DemandDetail,
   type DemandItemRow,
   type DemandList,
@@ -51,6 +51,27 @@ function ScoreBreakdown({ item }: { item: DemandItemRow }) {
         ))}
       </ul>
       <p className="mt-2 text-[11px] leading-5 text-slate-500">{score.rationale}</p>
+    </details>
+  );
+}
+
+function WorkerNotesView({ output }: { output: unknown }) {
+  const notes = (output as { notes?: Array<{ angle: string; notes: { summary: string; key_points: string[] } }> } | undefined)?.notes;
+  if (!Array.isArray(notes) || !notes.length) return null;
+  return (
+    <details className="rounded-xl border bg-slate-50 p-4">
+      <summary className="cursor-pointer text-sm font-bold">研究员笔记（{notes.length} 个角度）</summary>
+      <div className="mt-3 space-y-4">
+        {notes.map((n) => (
+          <div key={n.angle} className="border-l-2 border-indigo-300 pl-3">
+            <p className="text-sm font-semibold text-slate-700">{n.angle}</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">{n.notes.summary}</p>
+            <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-slate-500">
+              {n.notes.key_points.map((k, i) => <li key={i}>{k}</li>)}
+            </ul>
+          </div>
+        ))}
+      </div>
     </details>
   );
 }
@@ -126,6 +147,18 @@ export default function DemandLab() {
   const load = async () => setList(await request('demands'));
   useEffect(() => { void load().catch((e) => setError(e.message)); }, []);
 
+  // 选中需求变化或任务详情刷新时，自动恢复该需求已有的研究任务（断点续跑）。
+  useEffect(() => {
+    if (!detail || !selectedItem) { setResearch(null); return; }
+    const rep = detail.reports.find((r) => r.item_id === selectedItem);
+    if (!rep) { setResearch(null); return; }
+    let stale = false;
+    void request(`demands/${detail.run.id}/research/${rep.id}`)
+      .then((d) => { if (!stale) setResearch(d as DemandReportDetail); })
+      .catch((e) => { if (!stale) setError(e.message); });
+    return () => { stale = true; };
+  }, [detail, selectedItem]);
+
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -156,7 +189,19 @@ export default function DemandLab() {
     });
   }
 
+  const unauth = error.includes('登录');
+  if (unauth) {
+    return (
+      <div className="rounded-2xl border bg-white p-8">
+        <p>请使用合作工作台的卖家账号登录后开始需求采集。</p>
+        <Link href="/collaborate" className="mt-4 inline-block text-indigo-600 underline">前往登录</Link>
+      </div>
+    );
+  }
+
   const nextPhase = research ? (['plan', 'research', 'synthesize'] as const).find((p) => research.phases[p]?.status !== 'completed') : undefined;
+  const researchCancelled = !!research?.report.error.startsWith('已取消');
+  const reportForSelected = detail?.reports.find((r) => r.item_id === selectedItem);
 
   return (
     <div className="space-y-6">
@@ -166,7 +211,7 @@ export default function DemandLab() {
         <div className="rounded-xl border bg-white p-4"><p className="text-sm font-bold">调用预算</p><p className="mt-1 text-xs text-slate-500">{list ? `模型 ${list.max_model_calls} 次 / 搜索 ${list.max_search_calls} 次 / 每日 ${list.daily_limit} 个任务` : '—'}</p></div>
       </section>
 
-      {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+      {error && !unauth && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
       <section className="rounded-2xl border bg-white p-5">
         <h2 className="text-lg font-bold">① 采集需求</h2>
@@ -201,9 +246,14 @@ export default function DemandLab() {
         <section className="rounded-2xl border bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold">「{detail.run.topic}」的采集结果</h2>
-            <div className="flex items-center gap-2">
-              <span className={`rounded-lg px-2 py-1 text-xs font-bold ${detail.run.status === 'ready' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{detail.run.status === 'ready' ? `${detail.items.length} 条需求` : '采集失败'}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-lg px-2 py-1 text-xs font-bold ${detail.run.status === 'ready' ? 'bg-emerald-50 text-emerald-700' : detail.run.status === 'cancelled' ? 'bg-slate-200 text-slate-600' : 'bg-red-50 text-red-700'}`}>
+                {detail.run.status === 'ready' ? `${detail.items.length} 条需求` : detail.run.status === 'cancelled' ? '已取消' : '采集失败'}
+              </span>
               <button disabled={busy} onClick={() => void run(async () => setDetail(await request(`demands/${detail.run.id}/score`)))} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">② 一键评分</button>
+              {!['cancelled'].includes(detail.run.status) && (
+                <button disabled={busy} onClick={() => void run(async () => { setDetail(await request(`demands/${detail.run.id}/cancel`, {})); })} className="rounded-xl border px-4 py-2 text-sm">取消任务</button>
+              )}
             </div>
           </div>
           {detail.run.error && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{detail.run.error}</p>}
@@ -236,12 +286,12 @@ export default function DemandLab() {
         </section>
       )}
 
-      {detail && detail.items.some((i) => i.score_total !== null) && (
+      {detail && detail.items.some((i) => i.score_total !== null) && detail.run.status !== 'cancelled' && (
         <section className="rounded-2xl border bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold">③ 用 Agent Researcher 生成项目方案</h2>
-              <p className="mt-1 text-xs text-slate-500">选中一条需求，按 planner → 并行 workers → synthesizer 逐步研究；每个阶段的结果都会保存，可稍后继续。</p>
+              <p className="mt-1 text-xs text-slate-500">选中一条需求，按 planner → 并行 workers → synthesizer 逐步研究；每个阶段的结果都会保存，刷新或切换后可自动恢复继续。</p>
             </div>
             <div className="flex items-end gap-2">
               <label className="block text-sm text-slate-600">研究模式
@@ -250,16 +300,30 @@ export default function DemandLab() {
                   <option value="live" disabled={!list?.live_ready}>真实模型{list?.live_ready ? '' : '（未配置）'}</option>
                 </select>
               </label>
-              <button
-                disabled={busy || !selectedItem}
-                onClick={() => void run(async () => {
-                  const created: DemandReportDetail = await request(`demands/${detail.run.id}/research`, { item_id: selectedItem, mode: researchMode });
-                  setResearch(created);
-                })}
-                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
-              >
-                {research ? '已有研究任务' : '开始研究'}
-              </button>
+              {!reportForSelected && (
+                <button
+                  disabled={busy || !selectedItem}
+                  onClick={() => void run(async () => {
+                    const created: DemandReportDetail = await request(`demands/${detail.run.id}/research`, { item_id: selectedItem, mode: researchMode });
+                    setResearch(created);
+                  })}
+                  className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
+                >
+                  开始研究
+                </button>
+              )}
+              {researchCancelled && (
+                <button
+                  disabled={busy}
+                  onClick={() => void run(async () => {
+                    const created: DemandReportDetail = await request(`demands/${detail.run.id}/research`, { item_id: selectedItem, mode: research?.report.mode || researchMode });
+                    setResearch(created);
+                  })}
+                  className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
+                >
+                  重新开始研究
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -269,7 +333,12 @@ export default function DemandLab() {
         <section className="space-y-4 rounded-2xl border bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold">研究执行 · {research.report.mode === 'demo' ? '演示' : '真实模型'}</h2>
-            <p className="text-xs text-slate-500">模型调用 {research.report.model_calls}/{list?.max_model_calls ?? 6} · 搜索 {research.report.search_calls}/{list?.max_search_calls ?? 4}</p>
+            <div className="flex items-center gap-3">
+              <p className="text-xs text-slate-500">模型调用 {research.report.model_calls}/{list?.max_model_calls ?? 6} · 搜索 {research.report.search_calls}/{list?.max_search_calls ?? 4}</p>
+              {!['completed'].includes(research.report.status) && !researchCancelled && (
+                <button disabled={busy} onClick={() => void run(async () => setResearch(await request(`demands/${detail!.run.id}/research/cancel`, { report_id: research.report.id })))} className="rounded-xl border px-3 py-1.5 text-xs">取消研究</button>
+              )}
+            </div>
           </div>
           <div className="space-y-2">
             {(['plan', 'research', 'synthesize'] as const).map((phase) => {
@@ -290,8 +359,9 @@ export default function DemandLab() {
               );
             })}
           </div>
+          <WorkerNotesView output={research.phases.research?.status === 'completed' ? research.phases.research.output : undefined} />
           {research.report.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{research.report.error}</p>}
-          {nextPhase && (
+          {nextPhase && !researchCancelled && (
             <button
               disabled={busy}
               onClick={() => void run(async () => setResearch(await request(`demands/${detail!.run.id}/research/advance`, { report_id: research.report.id })))}
@@ -308,7 +378,7 @@ export default function DemandLab() {
                 {research.evidence.map((ev) => (
                   <div key={ev.id} className="border-t pt-2 text-sm">
                     <a href={ev.url} target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-600 underline">{ev.title}</a>
-                    <p className="text-xs text-amber-700">{ev.kind === 'demo' ? '演示占位，不是真实证据' : 'agent-reach 检索摘要，尚未全文核验'} · <span className="font-mono">{ev.id}</span></p>
+                    <p className="text-xs text-amber-700">{ev.kind === 'demo' ? '演示占位，不是真实证据' : 'agent-reach 检索摘要，尚未全文核验'} · 角度 {ev.angle} · <span className="font-mono">{ev.id}</span></p>
                     <p className="mt-1 break-words text-xs text-slate-500">{ev.excerpt.slice(0, 300)}</p>
                   </div>
                 ))}

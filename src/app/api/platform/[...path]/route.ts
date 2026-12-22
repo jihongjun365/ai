@@ -63,8 +63,12 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
     if (path.length === 3 && path[0] === 'demands') {
       if(path[2] === 'score') return json(getDemands().score(user.id,path[1]));
       if(path[2] === 'research') return json(getDemands().researchInit(user.id,path[1],body),201);
+      if(path[2] === 'cancel') return json(getDemands().cancel(user.id,path[1]));
     }
-    if (path.length === 4 && path[0] === 'demands' && path[2] === 'research' && path[3] === 'advance') return json(await getDemands().researchAdvance(user.id,path[1],body));
+    if (path.length === 4 && path[0] === 'demands' && path[2] === 'research') {
+      if(path[3] === 'advance') return json(await getDemands().researchAdvance(user.id,path[1],body));
+      if(path[3] === 'cancel') return json(getDemands().cancelResearch(user.id,path[1],body));
+    }
     if (route === 'campaigns') return json(s.createCampaign(user.id, body), 201);
     if (path.length === 3 && path[0] === 'campaigns' && path[2] === 'apply') return json(s.apply(user.id, path[1], body), 201);
     if (path.length === 3 && path[0] === 'applications' && ['accept','reject','withdraw'].includes(path[2])) return json(s.decide(user.id, path[1], path[2] as 'accept' | 'reject' | 'withdraw'));

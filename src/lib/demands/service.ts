@@ -41,7 +41,7 @@ const fail = (code: number, message: string): never => {
 export interface DemandDeps {
   probe: () => ReturnType<typeof probeReach>;
   collect: (input: DemandInput) => Promise<CollectResult>;
-  searchWeb: (query: string) => Promise<Array<{ title: string; url: string; excerpt: string }>>;
+  searchWeb: (query: string, fallbackQuery?: string) => Promise<Array<{ title: string; url: string; excerpt: string }>>;
   liveModel: ResearchModel;
   liveReady: () => boolean;
 }
@@ -50,7 +50,7 @@ export function defaultDeps(runner: ReachRunner = spawnReachRunner()): DemandDep
   return {
     probe: () => probeReach(runner),
     collect: (input) => collectDemands(input, runner),
-    searchWeb: (query) => reachWebSearch(query, runner),
+    searchWeb: (query, fallbackQuery) => reachWebSearch(query, runner, fallbackQuery),
     liveModel: new SDKResearchModel(),
     liveReady: () => liveConfigured(),
   };
@@ -166,8 +166,44 @@ export class DemandService {
     return this.detail(owner, id);
   }
 
-  researchInit(owner: string, id: string, body: unknown): DemandReportDetail {
+  cancel(owner: string, id: string): DemandDetail {
+    const run = this.owned(owner, id);
+    if (run.status === 'cancelled') return this.detail(owner, id);
+    this.db.transaction(() => {
+      this.db.prepare("UPDATE demand_runs SET status='cancelled' WHERE id=? AND status<>'cancelled'").run(id);
+      // 正在执行的研究阶段一并释放租约并标记取消。
+      this.db
+        .prepare("UPDATE demand_reports SET status='failed', error='采集任务已取消', lease_token=NULL, lease_until=0 WHERE run_id=? AND status='running'")
+        .run(id);
+    }).immediate();
+    return this.detail(owner, id);
+  }
+
+  cancelResearch(owner: string, id: string, body: unknown): DemandReportDetail {
     this.owned(owner, id);
+    const { report_id } = researchAdvanceInput.parse(body);
+    const report = this.db
+      .prepare('SELECT * FROM demand_reports WHERE id=? AND run_id=? AND owner_id=?')
+      .get(report_id, id, owner) as DemandReportRow | undefined;
+    if (!report) fail(404, '研究任务不存在或无权访问');
+    if (report!.status === 'completed') fail(409, '研究任务已完成，无法取消');
+    this.db.transaction(() => {
+      const phases = JSON.parse(report!.phases_json) as ReportPhases;
+      for (const phase of RESEARCH_PHASES) {
+        if (phases[phase]?.status === 'running' || phases[phase]?.status === 'pending') {
+          phases[phase] = { ...(phases[phase] as PhaseState), status: phases[phase]!.status === 'running' ? 'failed' : phases[phase]!.status, error: '已取消（人工）' };
+        }
+      }
+      this.db
+        .prepare("UPDATE demand_reports SET status='failed', error='已取消（人工）', phases_json=?, lease_token=NULL, lease_until=0 WHERE id=?")
+        .run(JSON.stringify(phases), report_id);
+    }).immediate();
+    return this.researchDetail(owner, id, report_id);
+  }
+
+  researchInit(owner: string, id: string, body: unknown): DemandReportDetail {
+    const run = this.owned(owner, id);
+    if (run.status === 'cancelled') fail(409, '采集任务已取消，无法开始研究');
     const input = researchInitInput.parse(body);
     if (input.mode === 'live' && !this.deps.liveReady()) fail(503, '真实模型未配置，请配置服务端 Agent 环境变量，或选择演示模式');
     const item = this.db.prepare('SELECT * FROM demand_items WHERE id=? AND run_id=?').get(input.item_id, id) as DemandItemRow | undefined;
@@ -221,11 +257,14 @@ export class DemandService {
     const { report_id } = researchAdvanceInput.parse(body);
     const lease = randomUUID();
     const selected = this.db.transaction((): AdvanceSelection => {
+      const runRow = this.db.prepare('SELECT * FROM demand_runs WHERE id=?').get(id) as DemandRun;
+      if (runRow.status === 'cancelled') fail(409, '采集任务已取消');
       const report = this.db
         .prepare('SELECT * FROM demand_reports WHERE id=? AND run_id=? AND owner_id=?')
         .get(report_id, id, owner) as DemandReportRow | undefined;
       if (!report) fail(404, '研究任务不存在或无权访问');
-      if (['completed'].includes(report!.status)) fail(409, '研究任务已结束');
+      if (report!.status === 'completed') fail(409, '研究任务已结束');
+      if (report!.error.startsWith('已取消')) fail(409, '研究任务已取消；如需继续请重新开始研究');
       if (report!.status === 'running' && report!.lease_until > Date.now()) fail(409, '已有阶段执行中，请勿重复启动');
       const phases = JSON.parse(report!.phases_json) as ReportPhases;
       const phase = RESEARCH_PHASES.find((p) => phases[p]?.status !== 'completed');
@@ -283,7 +322,7 @@ export class DemandService {
             try {
               if (index >= MAX_RESEARCH_SEARCH_CALLS) throw new Error('搜索预算已耗尽');
               this.reserve(report.id, lease, 'search_calls', MAX_RESEARCH_SEARCH_CALLS);
-              const hits = await this.deps.searchWeb(`${demand.topic} ${angle.title}`);
+              const hits = await this.deps.searchWeb(`${demand.topic} ${angle.title}`, demand.topic);
               angleEvidence = hits.slice(0, 4).map((h, i) => ({ id: `e${evidence.length + i + 1}`, ...h }));
             } catch (e) {
               searchErrors.push(`${angle.title}：${e instanceof Error ? e.message : '搜索失败'}`);
@@ -310,12 +349,16 @@ export class DemandService {
         const allowed = new Set(evidence.map((e) => e.id));
         const bad = reportOut.claims.flatMap((c) => c.source_ids.filter((s) => !allowed.has(s)));
         if (bad.length) throw new PlatformError(422, '研究 Agent 引用了本任务中不存在的证据 ID，已拒绝保存');
-        const gaps = [...new Set([...reportOut.gaps, ...searchErrors.map((s) => `搜索渠道不可用（${s}），相关结论缺少真实证据`)])].slice(0, 10);
+        // research 阶段记录的检索失败要合并进最终 gaps（跨 advance 调用，不能用局部变量）。
+        const researchGaps = (researchOut.search_errors || []).map((s) => `搜索渠道不可用（${s}），相关结论缺少真实证据`);
+        const gaps = [...new Set([...reportOut.gaps, ...researchGaps])].slice(0, 10);
         const final: DemandReport = { ...reportOut, gaps };
         finish(final);
       }
       return this.researchDetail(owner, id, report.id);
     } catch (e) {
+      // 服务端保留真实错误用于排查；返回给客户端的消息保持脱敏。
+      console.error(`[demand-research] phase=${phase} mode=${report.mode} failed:`, e instanceof Error ? `${e.message}\n${e.stack}` : e);
       const message = e instanceof PlatformError ? e.message : e instanceof Error && /预算已耗尽|租约/.test(e.message) ? e.message : '阶段执行失败：可能是模型、搜索、超时或输出格式错误；没有生成有效结论，可检查配置后重试';
       this.db.transaction(() => {
         // 重读数据库中的最新 phases：selection 事务已把 attempts+1 写入，

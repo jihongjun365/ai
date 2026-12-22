@@ -141,14 +141,42 @@ export async function collectDemands(input: DemandInput, runner: ReachRunner = s
   };
 }
 
-/** 供 Agent Researcher worker 使用的网页检索（agent-reach web search）。 */
-export async function reachWebSearch(query: string, runner: ReachRunner = spawnReachRunner()): Promise<Array<{ title: string; url: string; excerpt: string }>> {
-  const envelope = await runner(['web', 'search', query, '--limit', '4']);
-  if (!envelope.ok) throw new Error(envelope.error?.message || 'web search 不可用');
-  return (envelope.items || [])
-    .map((raw) => normalizeItem('web', raw, 'live'))
-    .filter((x): x is DemandItemData => x !== null)
-    .map((x) => ({ title: x.title, url: x.url, excerpt: x.excerpt }));
+/**
+ * 供 Agent Researcher worker 使用的检索：web search 优先，
+ * 依次降级 github search（完整查询）→ github search（宽泛查询 fallbackQuery）。
+ * 一次调用只消耗一次搜索预算，内部降级不额外计数。
+ */
+export async function reachWebSearch(
+  query: string,
+  runner: ReachRunner = spawnReachRunner(),
+  fallbackQuery?: string,
+): Promise<Array<{ title: string; url: string; excerpt: string }>> {
+  const attempts: string[] = [];
+  const attempts_list: Array<{ channel: string; args: string[] }> = [
+    { channel: 'web', args: ['web', 'search', query, '--limit', '4'] },
+    { channel: 'github', args: ['github', 'search', query, '--limit', '4'] },
+  ];
+  if (fallbackQuery && fallbackQuery !== query) {
+    attempts_list.push({ channel: 'github', args: ['github', 'search', fallbackQuery, '--limit', '4'] });
+  }
+  for (const attempt of attempts_list) {
+    try {
+      const envelope = await runner(attempt.args);
+      if (envelope.ok) {
+        const hits = (envelope.items || [])
+          .map((raw) => normalizeItem('web', raw, 'live'))
+          .filter((x): x is DemandItemData => x !== null)
+          .map((x) => ({ title: x.title, url: x.url, excerpt: x.excerpt }));
+        if (hits.length) return hits;
+        attempts.push(`${attempt.channel}: 无结果`);
+      } else {
+        attempts.push(`${envelope.channel || attempt.channel}: ${envelope.error?.code || 'UNKNOWN'}`);
+      }
+    } catch (e) {
+      attempts.push(`${attempt.channel}: ${e instanceof Error ? e.message.slice(0, 80) : '失败'}`);
+    }
+  }
+  throw new Error(`检索不可用（${[...new Set(attempts)].join('；')}）`);
 }
 
 export const ALL_DEMAND_CHANNELS = DEMAND_CHANNELS;
