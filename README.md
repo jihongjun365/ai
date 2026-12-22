@@ -9,6 +9,7 @@ AI-powered product validation for cross-border sellers. 13-dimension scoring, vi
 ---
 
 > **2026-12-01 最新状态**：新增 `/agents` 智能体研究室，基于开源 Vercel AI SDK，支持八步角色协作、工具调用、证据/轨迹持久化、私有合作草稿及人工编辑发布。
+> **2026-12-21 最新状态**：`/agents` 新增“需求采集 → 评分 → 项目方案”标签（Demand Lab）：集成 [Agent-Reach](https://github.com/Panniantong/Agent-Reach)（MIT，vendored 于 `third_party/Agent-Reach`）采集 web/GitHub/V2EX/B站/YouTube 需求信号，7 维启发式评分，再由 Agent Researcher（planner → 并行 workers → synthesizer）产出带引用的项目方案。见 [DEMAND_LAB.md](DEMAND_LAB.md)。
 > `/collaborate` 已有服务端 SQLite 账号、合作订单、交付和模拟结算；旧 `/dashboard` 等模块仍使用本地演示，新旧账号未统一。
 > 默认演示模式明确标记为模拟。真实研究必须配置自备模型及数据源，尚未完成真实付费供应商验收。所有付款均为模拟，不能真实收款或提现。
 > 说明：[AGENT_LAB.md](AGENT_LAB.md) · [PLATFORM_SANDBOX.md](PLATFORM_SANDBOX.md) · [TODO.md](TODO.md) · [开源声明](THIRD_PARTY_NOTICES.md)

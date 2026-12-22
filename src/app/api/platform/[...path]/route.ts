@@ -1,4 +1,5 @@
 import { AgentService } from '@/lib/agents/service';
+import { DemandService } from '@/lib/demands/service';
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { openDatabase } from '@/lib/platform/database';
@@ -11,6 +12,8 @@ let service: PlatformService | undefined;
 const getService = () => service ||= new PlatformService(openDatabase());
 let agents: AgentService | undefined;
 const getAgents = () => agents ||= new AgentService(getService().db);
+let demands: DemandService | undefined;
+const getDemands = () => demands ||= new DemandService(getService().db);
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 async function handle(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   try {
@@ -23,6 +26,9 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
       if (route === 'agents') return json(getAgents().list(user.id));
       if (path.length === 2 && path[0] === 'agents') return json(getAgents().detail(user.id,path[1]));
       if (path.length === 2 && path[0] === 'agent-drafts') return json(getAgents().readDraft(user.id,path[1]));
+      if (route === 'demands') return json(await getDemands().list(user.id));
+      if (path.length === 2 && path[0] === 'demands') return json(getDemands().detail(user.id,path[1]));
+      if (path.length === 4 && path[0] === 'demands' && path[2] === 'research') return json(getDemands().researchDetail(user.id,path[1],path[3]));
       return json({ error: '接口不存在' }, 404);
     }
     // SameSite cookies plus mandatory Origin protect browser mutations against CSRF.
@@ -53,6 +59,12 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
       if(path[2] === 'cancel') return json(getAgents().cancel(user.id,path[1]));
       if(path[2] === 'draft') return json(getAgents().draft(user.id,path[1]));
     }
+    if (route === 'demands') return json(await getDemands().create(user.id,body),201);
+    if (path.length === 3 && path[0] === 'demands') {
+      if(path[2] === 'score') return json(getDemands().score(user.id,path[1]));
+      if(path[2] === 'research') return json(getDemands().researchInit(user.id,path[1],body),201);
+    }
+    if (path.length === 4 && path[0] === 'demands' && path[2] === 'research' && path[3] === 'advance') return json(await getDemands().researchAdvance(user.id,path[1],body));
     if (route === 'campaigns') return json(s.createCampaign(user.id, body), 201);
     if (path.length === 3 && path[0] === 'campaigns' && path[2] === 'apply') return json(s.apply(user.id, path[1], body), 201);
     if (path.length === 3 && path[0] === 'applications' && ['accept','reject','withdraw'].includes(path[2])) return json(s.decide(user.id, path[1], path[2] as 'accept' | 'reject' | 'withdraw'));

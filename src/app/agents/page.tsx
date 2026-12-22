@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { AGENTS } from '@/lib/agents/registry';
+import DemandLab from '@/components/agents/DemandLab';
 import type { AgentList, RunDetail, Finding, ResearchInput } from '@/lib/agents/types';
 async function request(path:string,body?:unknown) {
   const response=await fetch(`/api/platform/${path}`,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
@@ -10,7 +11,7 @@ async function request(path:string,body?:unknown) {
 const states:Record<string,string>={ready:'等待下一步',running:'执行中',failed:'执行失败',completed:'已完成',cancelled:'已取消',pending:'待执行'};
 function cents(value:FormDataEntryValue|null) {const text=String(value);if(!/^\d+(\.\d{1,2})?$/.test(text))throw new Error('金额最多两位小数');return Math.round(Number(text)*100);}
 export default function AgentsPage() {
-  const [list,setList]=useState<AgentList|null>(null);const [detail,setDetail]=useState<RunDetail|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [mode,setMode]=useState<'demo'|'live'>('demo');
+  const [list,setList]=useState<AgentList|null>(null);const [detail,setDetail]=useState<RunDetail|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [mode,setMode]=useState<'demo'|'live'>('demo');const [tab,setTab]=useState<'workflow'|'demands'>('demands');
   const load=async()=>{setList(await request('agents'));};
   useEffect(()=>{void load().catch(e=>setError(e.message));},[]);
   async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);setError('');try{await fn();await load();}catch(e){setError(e instanceof Error?e.message:'操作失败');}finally{setBusy(false);}}
@@ -21,8 +22,12 @@ export default function AgentsPage() {
   const completed=detail?.steps.filter(s=>s.status==='completed').length||0;
   return <div className="min-h-screen bg-slate-50 text-slate-900"><header className="border-b bg-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-5"><Link href="/" className="text-xl font-extrabold">VerifyKit <span className="text-indigo-600">Agent Lab</span></Link><Link href="/collaborate" className="text-sm font-semibold text-indigo-600">登录 / 返回合作工作台 →</Link></div></header>
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-8"><div><p className="text-xs font-bold tracking-widest text-indigo-600">RESEARCH → EVIDENCE → ACTION DRAFT</p><h1 className="mt-3 text-3xl font-bold">让专业智能体协作，而不是轮流聊天。</h1><p className="mt-3 text-slate-500">规划、市场、用户、商业测算、创作者、内容实验、复盘、证据审核，共用一条可追踪任务链。</p></div>
+    <nav className="flex flex-wrap gap-2" aria-label="工作流切换">
+      {[['demands','💰 需求采集 → 评分 → 项目方案'],['workflow','🔬 八步研究工作流']].map(([id,label])=><button key={id} onClick={()=>setTab(id as 'workflow'|'demands')} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${tab===id?'bg-indigo-600 text-white':'border bg-white text-slate-600'}`}>{label}</button>)}
+    </nav>
     <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">当前是受控研究工作流，不是 AGI。演示模式不调用真实模型或市场数据。真实模式需服务端配置模型与搜索数据源；真实模式会将任务输入、前序结果和相关汇总发送给服务端配置的模型服务。所有结果都需人工复核，智能体没有发布、邀约或付款权限。不要在输入中放入密钥或客户个人信息。</p>
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}
+    {tab==='demands'?<DemandLab/>:<>
     <section className="grid grid-cols-2 gap-3 md:grid-cols-4">{AGENTS.map(a=><div key={a.id} className="rounded-xl border bg-white p-4"><p className="text-sm font-bold">{a.name}</p><p className="mt-2 text-xs leading-5 text-slate-500">{a.purpose}</p><span className="mt-2 inline-block text-xs text-indigo-600">{a.model?'模型辅助 / 可演示':'确定性工具'}</span></div>)}</section>
     {!list?<div className="rounded-2xl border bg-white p-8"><p>请使用合作工作台的卖家账号登录后开始研究。</p><Link href="/collaborate" className="mt-4 inline-block text-indigo-600 underline">前往登录</Link></div>:<div className="grid items-start gap-6 lg:grid-cols-3"><aside className="space-y-5"><section className="rounded-2xl border bg-white p-5"><h2 className="text-lg font-bold">新建研究任务</h2><p className="mt-2 text-xs text-slate-500">真实模型：{list.live_ready?'已配置':'未配置'} · 市场搜索：{list.search_ready?'已配置':'未配置'}</p>
       <form className="mt-4 space-y-3" onSubmit={create}>
@@ -45,6 +50,7 @@ export default function AgentsPage() {
         <section className="rounded-2xl border bg-white p-5"><h3 className="font-bold">证据库</h3>{!detail.sources.length&&<p className="mt-3 text-sm text-slate-500">暂无来源，不能据此作市场结论。</p>}{detail.sources.map(s=><div key={s.id} className="mt-4 space-y-1 border-t pt-3 text-sm"><a href={s.url} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-indigo-600 underline">{s.title}</a><p className="text-xs text-amber-700">{s.kind==='demo'?'演示占位，不是市场证据':'搜索摘要，尚未全文核验'} · {new Date(s.retrieved_at).toLocaleString()}</p><p className="break-words text-slate-500">{s.excerpt}</p><p className="break-all font-mono text-xs text-slate-400">ID: {s.id}</p></div>)}</section>
         <details className="rounded-2xl border bg-white p-5"><summary className="cursor-pointer font-bold">执行轨迹（工具、预算与状态）</summary><ol className="mt-4 space-y-3 text-xs text-slate-500">{detail.traces.map(t=><li key={t.id} className="break-words border-l-2 pl-3">{t.agent} / {t.tool} / {t.status}<p>{t.note}</p></li>)}</ol></details>
       </>}</section>
-    </div>}</main>
+    </div>}</>}
+</main>
   </div>;
 }

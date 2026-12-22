@@ -42,3 +42,11 @@ next-env.d.ts
 *.sqlite-shm
 
 /backups/
+
+# local python env for the vendored Agent-Reach CLI
+/.venv-reach/
+
+# agent-researcher upstream clone is reference-only (no license file committed
+# upstream); see THIRD_PARTY_NOTICES.md. Re-clone from
+# https://github.com/asloth/agent-researcher when needed.
+/third_party/agent-researcher/
